@@ -45,7 +45,7 @@ describe('rotina no servidor', () => {
   it('pesquisa, grava, separa as bases e não vaza dado na resposta', async () => {
     const r = await (await relogio(VP)).json(); expect(r).toEqual({ agente: VP, resultado: 'concluida' }); expect([...dep.m.keys()]).toEqual([`${VP}.json`]); await relogio(SP);
     expect(arquivo(VP)).toContain('Belmonte'); expect(arquivo(VP)).not.toContain('Tesoura Fina'); expect(arquivo(SP)).toContain('Tesoura Fina'); expect(arquivo(SP)).not.toContain('Belmonte');
-    const o = await tudo(); expect(o.execucoes).toHaveLength(2); expect(o.leads.every((l) => (l.agente === SP) === (l.segmento === 'Barbearia'))).toBe(true); expect(o.leads.every((l) => l.fonte.startsWith('https://www.openstreetmap.org/') && l.abordagens.length === 0 && l.provas!.length > 0)).toBe(true); expect(o.leads.find((l) => l.nome === 'Pet Sem Site')!.situacao).toBe('novo');
+    const o = await tudo(); expect(o.execucoes).toHaveLength(2); expect(o.leads.every((l) => (l.agente === SP) === (l.segmento === 'Barbearia'))).toBe(true); expect(o.leads.every((l) => /^https:\/\/(www\.openstreetmap\.org|minhareceita\.org)\//.test(l.fonte) && l.abordagens.length === 0 && l.provas!.length > 0)).toBe(true); expect(o.leads.find((l) => l.nome === 'Pet Sem Site')!.situacao).toBe('novo');
   });
   it('uma por dia, sem duplicar no dia seguinte, nem com duas chamadas juntas', async () => {
     const [x, y] = await Promise.all([relogio(VP), relogio(VP)]), r = [await x.json(), await y.json()].map((z) => z.resultado); expect(r.filter((z) => z === 'concluida')).toHaveLength(1); const n = (await tudo()).leads.length; expect((await (await relogio(VP)).json()).resultado).toMatch('já foi concluída'); expect((await tudo()).leads).toHaveLength(n);

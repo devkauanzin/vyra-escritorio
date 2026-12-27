@@ -4,6 +4,7 @@ import type { Achado } from '../src/dominio/rotina';
 import { conferirAchados, type Memoria } from '../src/servicos/rotina-diaria';
 import { BRASIL, MINAS } from '../servidor/pesquisa/cidades';
 import { consulta, ler, telefone, usuario } from '../servidor/pesquisa/mapa';
+import { agendaEm } from '../servidor/pesquisa/pagina';
 import { criarPesquisador, ordemDasCidades } from '../servidor/pesquisa/pesquisador';
 import { celularAtual } from '../servidor/pesquisa/receita';
 import { enderecoInterno, permitido } from '../servidor/pesquisa/rede';
@@ -14,6 +15,7 @@ const roda = (id: 'vyra-prospect' | 'vyra-studio-prospect', rede = redeFalsa(), 
 const por = (l: unknown, n: string) => (l as Achado[]).find((a) => a.nome.includes(n));
 
 describe('regiões', () => {
+  it('reconhece os sistemas de agenda', () => { expect(['https://www.app.frizzar.com.br/p/x', 'https://booksy.com/a', 'https://wa.me/55', 'https://barbeariax.com.br'].map(agendaEm)).toEqual(['Frizzar', 'Booksy', '', '']); });
   it('a agência passa por todos os estados; o studio só por Minas, começando por Belo Horizonte', () => {
     expect(new Set(BRASIL.map(([, uf]) => uf)).size).toBe(27); expect(new Set(BRASIL.map(String)).size).toBe(BRASIL.length); expect(new Set(MINAS.map(String)).size).toBe(MINAS.length); expect(MINAS.every(([, uf]) => uf === 'MG')).toBe(true); expect(MINAS.slice(0, 3).map(([c]) => c)).toEqual(['Belo Horizonte', 'Contagem', 'Betim']);
     expect(consulta('vyra-studio-prospect', MINAS[0])).toContain('"BR-MG"'); expect(consulta('vyra-prospect', ['Brasília', 'DF'])).toContain('"BR-DF"');
@@ -58,7 +60,7 @@ describe('pesquisa do studio', () => {
     expect(por(l, 'Tesoura')).toMatchObject({ nivel: 'alta', whatsapp: '(31) 98888-7777' }); expect(por(l, 'Velha')).toMatchObject({ nivel: 'baixa', qualificado: false }); expect(por(l, 'Velha')!.observacoes).toContain('É antigo'); expect(por(l, 'Bairro')!.mensagem).toContain('VYRA Studio'); expect(r.recusados!.join()).toContain('Navalha: já usa Booksy');
   });
   it('do cadastro da Receita, só empresa limitada, ativa e com telefone próprio, sem dados dos sócios', async () => {
-    const r = await roda('vyra-studio-prospect'), l = r.achados as Achado[]; expect(por(l, 'Numero 51')).toMatchObject({ telefone: '(31) 99777-0051', nivel: 'media', qualificado: true, whatsapp: '', origem: 'cadastro', endereco: 'Rua de Teste, 51, Centro', fonte: 'https://minhareceita.org/00000000000051' }); expect(por(l, 'Corte Bom')).toMatchObject({ telefone: '(31) 3333-0052', nivel: 'baixa', qualificado: false });
+    const r = await roda('vyra-studio-prospect'), l = r.achados as Achado[]; expect(por(l, 'Numero 51')).toMatchObject({ telefone: '(31) 99777-0051', nivel: 'media', qualificado: true, whatsapp: '', origem: 'cadastro', endereco: 'Rua de Teste, 51, Centro', fonte: 'https://minhareceita.org/00000051000199' }); expect(por(l, 'Corte Bom')).toMatchObject({ telefone: '(31) 3333-0052', nivel: 'baixa', qualificado: false });
     expect(por(l, 'Numero 51')!.necessidade).toContain('não diz como ela marca horário'); expect(JSON.stringify(r)).not.toMatch(/SECRETO|pessoal@teste/); expect([celularAtual('3191146538'), celularAtual('3133334444'), celularAtual('31991146538')]).toEqual(['31991146538', '3133334444', '31991146538']);
   });
   it('guarda a lista do mês, não repete a consulta e tira quem já foi usado', async () => {

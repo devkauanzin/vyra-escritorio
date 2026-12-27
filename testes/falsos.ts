@@ -22,10 +22,10 @@ export const BARBEARIAS = [
   no(21, { name: 'Barbearia Navalha', shop: 'hairdresser', website: 'https://barbeariacomagenda.com.br', phone: '31 3333-1111' }), no(22, { name: 'Barbearia Tesoura Fina', shop: 'hairdresser', website: 'https://barbeariazap.com.br', phone: '31 3333-2222' }), no(23, { name: 'Barbearia do Bairro', shop: 'barber', 'contact:whatsapp': '+55 31 97777-6666' }),
   no(24, { name: 'Salão da Praça', shop: 'hairdresser', phone: '31 3333-4444' }), no(25, { name: 'Barbearia Muda', shop: 'barber' }), ...[26, 27, 28].map((i) => no(i, { name: 'Rede de Barbearias', shop: 'barber', phone: `31 3333-55${i}` })), no(29, { name: 'Barbearia Velha', shop: 'barber', phone: '31 98888-1234' }, '2015-01-01T00:00:00Z'),
 ];
-const empresa = (n: number, x: object = {}) => ({ cnpj: `${n}`.padStart(14, '0'), nome_fantasia: `BARBEARIA NUMERO ${n}`, razao_social: `EMPRESA ${n} LTDA`, situacao_cadastral: 2, codigo_natureza_juridica: 2062, ddd_telefone_1: `31977700${n}`, ddd_telefone_2: '', descricao_tipo_de_logradouro: 'RUA', logradouro: 'DE TESTE', numero: `${n}`, bairro: 'CENTRO', data_inicio_atividade: '2025-03-01', qsa: [{ nome_socio: 'SOCIO SECRETO' }], email: 'pessoal@teste.com', ...x });
+const empresa = (n: number, x: object = {}) => ({ cnpj: `${n}`.padStart(8, '0') + '000199', nome_fantasia: `BARBEARIA NUMERO ${n}`, razao_social: `EMPRESA ${n} LTDA`, situacao_cadastral: 2, codigo_natureza_juridica: 2062, ddd_telefone_1: `31977700${n}`, ddd_telefone_2: '', descricao_tipo_de_logradouro: 'RUA', logradouro: 'DE TESTE', numero: `${n}`, bairro: 'CENTRO', data_inicio_atividade: '2025-03-01', qsa: [{ nome_socio: 'SOCIO SECRETO' }], email: 'pessoal@teste.com', ...x });
 export const CADASTRO = [
   empresa(51), empresa(52, { nome_fantasia: '', razao_social: 'CORTE BOM BARBER SHOP LTDA', ddd_telefone_1: '3133330052', data_inicio_atividade: '2010-01-01' }), empresa(53, { situacao_cadastral: 8 }), empresa(54, { codigo_natureza_juridica: 2135 }), empresa(55, { nome_fantasia: 'SALAO DELA' }),
-  empresa(56, { ddd_telefone_1: '3132221111' }), empresa(57, { ddd_telefone_1: '3132221111' }), empresa(58, { ddd_telefone_1: '3199999999' }), empresa(59, { ddd_telefone_1: '' }),
+  empresa(56, { ddd_telefone_1: '3132221111' }), empresa(57, { ddd_telefone_1: '3132221111' }), empresa(58, { ddd_telefone_1: '3199999999' }), empresa(59, { ddd_telefone_1: '' }), empresa(60, { cnpj: '00000060000280' }),
 ];
 export const redeFalsa = (x: Partial<Rede> = {}): Rede & { consultas: string[] } => {
   const consultas: string[] = [];

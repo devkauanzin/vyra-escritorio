@@ -1,4 +1,4 @@
-import { BlobNotFoundError, BlobPreconditionFailedError, get, put } from '@vercel/blob';
+import { BlobNotFoundError, BlobPreconditionFailedError, del, get, list, put } from '@vercel/blob';
 import { Conflito, type Deposito } from './cofre';
 
 /** Vercel Blob privado. Produção e testes ficam em pastas separadas: dado de teste nunca chega aos leads reais. */
@@ -20,4 +20,8 @@ export function depositoBlob(pasta: string): ComTroca {
 export function depositoMemoria(m = new Map<string, { texto: string; marca: string }>()): Deposito & { m: typeof m } {
   let n = 0;
   return { m, ler: async (k) => m.get(k) ?? null, gravar: async (k, texto, marca) => { if ((m.get(k)?.marca ?? null) !== marca) throw new Conflito(); m.set(k, { texto, marca: `m${++n}` }); return `m${n}`; } };
+}
+/** Só nas versões de teste: apaga o que sobrou das anteriores, porque a pesquisa usa contatos de negócios reais. */
+export async function limparTestes(atual: string) {
+  if (!atual.startsWith('teste-')) return; const { blobs } = await list({ prefix: 'teste', limit: 200 }), velhos = blobs.map((b) => b.pathname).filter((p) => /^teste(-[a-z0-9]+)?\//.test(p) && !p.startsWith(`${atual}/`)); if (velhos.length) await del(velhos);
 }

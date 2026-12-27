@@ -20,7 +20,8 @@ const falso = (d: string) => /^(\d)\1+$/.test(d.slice(-8)) || d.length < 10;
 /** Só o que interessa e é da empresa. Sócios, CPF, capital e e-mail do cadastro nem saem daqui. */
 export function lerEmpresas(l: Empresa[], [cidade, estado]: Cidade): Negocio[] {
   const ativas = l.filter((e) => e.situacao_cadastral === 2 && e.codigo_natureza_juridica === Number(LTDA)), fones = new Map<string, number>(); for (const e of ativas) for (const f of new Set([e.ddd_telefone_1, e.ddd_telefone_2].filter(Boolean).map((x) => celularAtual(x!)))) fones.set(f, (fones.get(f) ?? 0) + 1);
-  const b = ativas.filter((e) => /^\d{14}$/.test(e.cnpj ?? '') && /BARB(E[AI]|ER)/i.test(`${e.nome_fantasia} ${e.razao_social}`)), nomes = new Map<string, number>(), nomeDe = (e: Empresa) => titulo((/\p{L}{3}/u.test(e.nome_fantasia ?? '') ? e.nome_fantasia! : (e.razao_social ?? '').replace(/^[\d.\s-]+/, '').replace(/\s*\b(LTDA|LIMITADA|ME|EPP|EIRELI|UNIPESSOAL)\b\.?/gi, ''))).slice(0, 140);
+  const b = ativas.filter((e) => /^\d{8}0001\d\d$/.test(e.cnpj ?? '') // filial é rede, não barbearia independente
+     && /BARB(E[AI]|ER)/i.test(`${e.nome_fantasia} ${e.razao_social}`)), nomes = new Map<string, number>(), nomeDe = (e: Empresa) => titulo((/\p{L}{3}/u.test(e.nome_fantasia ?? '') ? e.nome_fantasia! : (e.razao_social ?? '').replace(/^[\d.\s-]+/, '').replace(/\s*\b(LTDA|LIMITADA|ME|EPP|EIRELI|UNIPESSOAL)\b\.?/gi, ''))).slice(0, 140);
   for (const e of b) nomes.set(nomeDe(e), (nomes.get(nomeDe(e)) ?? 0) + 1);
   return b.flatMap((e): Negocio[] => {
     const nome = nomeDe(e); if (nome.length < 4 || nomes.get(nome)! > 2) return [];
