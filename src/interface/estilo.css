@@ -1,0 +1,60 @@
+@font-face{font-family:Mona;src:url(/marca/mona-sans.woff2) format("woff2");font-weight:200 900;font-stretch:75% 125%;font-display:swap}
+:root{--preto:#000;--branco:#fff;--apagado:#a6a6a6;--linha:#2b2b2b;--elevado:#1a1a1a;--ambiente:#e9e8e5;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body,#raiz{height:100%}
+body{margin:0;background:var(--preto);color:var(--branco);font:400 16px/1.45 Mona,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}b{font-weight:600}
+h1:focus{outline:0}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.app{position:fixed;inset:0;background:linear-gradient(#efeeec,var(--ambiente) 60%)}
+.palco{position:absolute;inset:0}.palco canvas{display:block;touch-action:none;outline:0}
+header{position:absolute;inset:0 392px auto 0;background:linear-gradient(#efeeec 30%,#efeeec00);padding-bottom:26px!important;padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 18px) 0 calc(env(safe-area-inset-left) + 18px);display:flex;justify-content:space-between;align-items:center;color:var(--preto);pointer-events:none}
+.logo{pointer-events:auto;width:132px;min-height:44px;display:flex;align-items:center}.logo span{width:100%;line-height:0}
+.aviso{font-size:13px;font-weight:500;border:1px solid;border-radius:99px;padding:4px 11px}
+.painel{position:absolute;background:var(--preto);inset:0 0 0 auto;width:392px}
+.rolagem{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:28px calc(env(safe-area-inset-right) + 28px) calc(env(safe-area-inset-bottom) + 28px) 28px;scrollbar-width:thin;scrollbar-color:#444 transparent}
+h1{font-size:30px;line-height:1.1;font-weight:600;font-stretch:112%;letter-spacing:-.015em;text-wrap:balance;margin-bottom:18px}
+h2{font-size:16px;font-weight:600;margin:28px 0 4px}
+.descricao{color:var(--apagado);margin:-8px 0 22px;max-width:44ch}
+small{display:block;font-size:14px;line-height:1.35;color:var(--apagado);font-weight:400}
+.botao{background:var(--branco);color:var(--preto);font-weight:600;border-radius:12px;min-height:48px;padding:0 20px;text-align:center;touch-action:manipulation}
+.botao.largo{width:100%}.botao.vazado{background:none;color:var(--branco);border:1px solid #555;text-align:left}
+.botao:active{opacity:.8}
+.lista{margin-top:14px}.lista li+li{border-top:1px solid var(--linha)}
+.lista button{width:100%;min-height:64px;padding:13px 0;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.lista.pessoas button{justify-content:flex-start}
+.sinais{display:flex;gap:5px;flex:none}.sinais>span{display:flex}
+.sinal{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
+.sinal.desconectado{opacity:.55}
+.chave{display:flex;align-items:center;gap:20px;justify-content:space-between;border-top:1px solid var(--linha);padding:18px 0 0;margin-top:4px;cursor:pointer}
+.chave input{appearance:none;flex:none;width:50px;height:30px;border-radius:99px;background:#4a4a4a;margin:0;position:relative;cursor:pointer}
+.chave input::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:var(--branco);top:3px;left:3px;transition:transform .2s}
+.chave input:checked{background:var(--branco)}.chave input:checked::after{background:var(--preto);transform:translateX(20px)}
+.nota{margin-top:18px;font-size:14px;color:var(--apagado)}
+.voltar{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-12px 0 8px -4px;color:var(--apagado);font-weight:500}
+.voltar svg{width:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.agora{display:flex;gap:14px;background:var(--elevado);border-radius:16px;padding:18px}.agora .sinal{margin-top:4px}.agora small{margin-top:6px}
+.pedir{display:grid;gap:10px;margin:0 0 10px}.agora+.pedir{margin-top:24px}
+.pedir label{font-weight:600}
+textarea{font:inherit;color:inherit;background:var(--elevado);border:1px solid #6b6b6b;border-radius:12px;padding:12px 14px;width:100%;resize:none;field-sizing:content;max-height:180px}
+textarea::placeholder{color:#949494}
+.escolher{display:grid;gap:8px}.retorno{font-size:14px;color:var(--apagado)}.retorno:empty{display:none}
+.pedidos li{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha);overflow-wrap:anywhere}
+.pedidos button{flex:none;min-height:44px;color:var(--apagado);text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.rotulos{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.rotulo{position:absolute;left:0;top:0;pointer-events:auto;white-space:nowrap;background:var(--preto);color:var(--branco);border-radius:99px;padding:6px 13px;font-size:14px;font-weight:500;display:flex;gap:7px;align-items:center;will-change:transform;transition:background .15s,color .15s}
+.rotulo::before{content:"";position:absolute;inset:-7px 0}
+.rotulo.ativo,.rotulo:hover{background:var(--branco);color:var(--preto)}.rotulo .sinal{width:12px;height:12px}
+.abertura{position:absolute;inset:0;background:var(--preto);display:grid;place-content:center;justify-items:center;gap:34px;text-align:center;padding:24px}
+.abertura .simbolo{width:92px;line-height:0}.abertura p{max-width:32ch;margin:0 auto 18px}
+.barra{width:132px;height:2px;background:#333;overflow:hidden;border-radius:2px}.barra i{display:block;height:100%;background:var(--branco);transform-origin:left;transition:transform .2s}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:820px) and (orientation:portrait),(max-width:560px){
+  header{right:0}
+  .painel{inset:auto 0 0;width:auto;height:47%;border-radius:22px 22px 0 0}
+  .rolagem{padding:22px 20px calc(env(safe-area-inset-bottom) + 20px)}
+  h1{font-size:25px;margin-bottom:14px}.logo{width:116px}.rotulo{font-size:12px;padding:4px 9px}.rotulo::before{inset:-10px 0}
+}
+@media(max-height:480px) and (orientation:landscape){.painel{width:330px}header{right:330px}.rolagem{padding-top:18px}h1{font-size:23px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
