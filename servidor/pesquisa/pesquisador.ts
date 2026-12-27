@@ -5,6 +5,7 @@ import { BRASIL, MINAS, nomeDaCidade, type Cidade } from './cidades';
 import { consulta, ler, type Negocio } from './mapa';
 import { agendaEm, lerPagina, type Sinal } from './pagina';
 import { decidir, type Visita } from './regras';
+import { barbeariasDoCadastro, type Arquivos } from './receita';
 import { FalhaRede, type Rede } from './rede';
 
 /** Tamanho de um dia de trabalho: pouco e bom, sem pesar em servidores públicos. */
@@ -31,27 +32,30 @@ async function visitar(n: Negocio, rede: Rede, sinal: AbortSignal, ano: number):
 }
 
 /** Pesquisa real: mapa público, depois o site de cada negócio. Sem IA: as conclusões vêm de regras que dá para conferir. */
-export function criarPesquisador(rede: Rede, { agora = Date.now, pausa = 1000 } = {}): Pesquisador {
+export function criarPesquisador(rede: Rede, { agora = Date.now, pausa = 1000, arquivos = null as Arquivos | null } = {}): Pesquisador {
   return { async pesquisar(id: ComercialId, m: Memoria, sinal: AbortSignal) {
     const em = agora(), ano = new Date(em).getUTCFullYear(), paginas: Pagina[] = [], achados: Achado[] = [], recusados: string[] = [], locais: Local[] = [], vistos: string[] = [];
-    const jaVistos = new Set(m.execucoes.filter((e) => em - e.inicio < 90 * DIAS).flatMap((e) => e.vistos ?? [])), fontes = new Set(m.leads.flatMap((l) => l.fonte.split('\n'))), conhecidos = m.leads.filter((l) => !l.apagado); let visitas = 0, semSite = 0;
+    const jaVistos = new Set(m.execucoes.filter((e) => em - e.inicio < 90 * DIAS).flatMap((e) => e.vistos ?? [])), fontes = new Set(m.leads.flatMap((l) => l.fonte.split('\n'))), conhecidos = m.leads.filter((l) => !l.apagado); let visitas = 0, semSite = 0, semResposta = 0, respondeu = false;
+    const curto = (n: Negocio) => n.url.replace('https://www.openstreetmap.org/', '').replace('https://minhareceita.org/', 'cnpj/'), usado = (n: Negocio) => jaVistos.has(curto(n)) || fontes.has(n.url) || !!repetido(conhecidos, n);
     for (const cidade of ordemDasCidades(id, m.execucoes, em).slice(0, CIDADES[id])) {
-      if (achados.length >= META || visitas >= VISITAS) break; const nome = nomeDaCidade(cidade); if (locais.length) await new Promise((ok) => setTimeout(ok, pausa)); let lido: ReturnType<typeof ler>;
-      try { lido = ler(await rede.mapa(consulta(id, cidade), sinal), id, cidade); } catch (e) { if (sinal.aborted) throw e; locais.push({ nome, novos: 0, restam: 0, erro: e instanceof Error ? e.message : 'falha' }); if (locais.filter((l) => l.erro).length >= 2 && locais.every((l) => l.erro)) break; continue; }
-      paginas.push(lido.pagina); const curto = (n: Negocio) => n.url.replace('https://www.openstreetmap.org/', '');
-      const comContato = (n: Negocio) => n.telefone || n.whatsapp || n.instagram || n.email || n.site, novos = lido.negocios.filter((n) => comContato(n) && !jaVistos.has(curto(n)) && !fontes.has(n.url) && !repetido(conhecidos, n));
-      const peso = (n: Negocio) => (n.site && !SOCIAL.test(new URL(n.site).hostname) ? 4 : n.site ? 3 : 0) + (n.whatsapp ? 2 : n.telefone ? 1 : 0) + (em - n.atualizado < 3 * 365 * DIAS ? 1 : 0), fila = novos.sort((a, b) => peso(b) - peso(a) || b.atualizado - a.atualizado); let restam = fila.length;
+      if (achados.length >= META || visitas >= VISITAS) break; const nome = nomeDaCidade(cidade); if (locais.length) await new Promise((ok) => setTimeout(ok, pausa)); const lidos: ReturnType<typeof ler>[] = [], erros: string[] = [];
+      // o studio soma o cadastro da Receita ao mapa; se uma das duas falhar, segue com a outra e registra a falha
+      await Promise.all([async () => ler(await rede.mapa(consulta(id, cidade), sinal), id, cidade), ...(id === 'vyra-studio-prospect' ? [() => barbeariasDoCadastro(cidade, rede, arquivos, usado, em, sinal)] : [])].map((f) => f().then((x) => lidos.push(x), (e) => { if (sinal.aborted) throw e; erros.push(e instanceof Error ? e.message : 'falha'); })));
+      const erro = erros.length ? { erro: erros.join('; ') } : {}; if (!lidos.length) { locais.push({ nome, novos: 0, restam: 0, ...erro }); semResposta++; if (semResposta >= 2 && !achados.length) break; continue; }
+      respondeu = true; paginas.push(...lidos.map((l) => l.pagina));
+      const comContato = (n: Negocio) => n.telefone || n.whatsapp || n.instagram || n.email || n.site, novos = lidos.flatMap((l) => l.negocios).filter((n) => comContato(n) && !usado(n));
+      const peso = (n: Negocio) => (n.site && !SOCIAL.test(new URL(n.site).hostname) ? 4 : n.site ? 3 : 0) + (n.whatsapp ? 2 : n.telefone ? 1 : 0) + (em - n.atualizado < 3 * 365 * DIAS ? 1 : 0) + (n.cadastro ? (/^\(\d\d\) 9/.test(n.telefone) ? 1 : 0) + (em - Date.parse(n.cadastro.abriu) < 730 * DIAS ? 1 : 0) : 0), fila = novos.sort((a, b) => peso(b) - peso(a) || b.atualizado - a.atualizado || (b.cadastro?.abriu ?? '').localeCompare(a.cadastro?.abriu ?? '')); let restam = fila.length;
       while (fila.length && achados.length < META && visitas < VISITAS) {
         const grupo = fila.splice(0, Math.min(JUNTAS, META - achados.length + 2)).filter((n) => { if (id === 'vyra-prospect' && !n.site && semSite >= SEM_SITE) return false; if (id === 'vyra-prospect' && !n.site) semSite++; return true; }); visitas += grupo.filter((n) => n.site).length;
-        const lidos = await Promise.all(grupo.map(async (n) => ({ n, ...(await visitar(n, rede, sinal, ano)) })));
-        for (const { n, visita, pagina } of lidos) {
+        const visitados = await Promise.all(grupo.map(async (n) => ({ n, ...(await visitar(n, rede, sinal, ano)) })));
+        for (const { n, visita, pagina } of visitados) {
           if (achados.length >= META) break; vistos.push(curto(n)); restam--; const marcado = id === 'vyra-studio-prospect' && agendaEm(`${n.site} ${n.texto}`), d = marcado ? { recusa: `${n.nome}: já usa ${marcado}` } : decidir(id, n, visita, em); paginas.push({ url: n.url, texto: n.texto }); if (pagina) paginas.push(pagina);
           if ('recusa' in d) recusados.push(d.recusa); else { if (visita.tipo === 'fora' && !pagina) d.achado.provas = d.achado.provas!.map((p) => (p.campo === 'oportunidade' ? { ...p, url: n.url } : p)); if (repetido(achados, d.achado)) recusados.push(`${n.nome}: repetido na mesma pesquisa`); else achados.push(d.achado); }
         }
       }
-      locais.push({ nome, novos: novos.length, restam });
+      locais.push({ nome, novos: novos.length, restam, ...erro });
     }
-    if (!locais.some((l) => !l.erro)) throw new Error(`A pesquisa não conseguiu consultar o mapa: ${locais[0]?.erro ?? 'sem resposta'}.`);
+    if (!respondeu) throw new Error(`A pesquisa não conseguiu consultar as fontes: ${locais[0]?.erro ?? 'sem resposta'}.`);
     return { paginas, achados, recusados, locais, vistos };
   } };
 }

@@ -24,7 +24,7 @@ function base(n: Negocio, v: Visita): Omit<Achado, 'necessidade' | 'justificativ
   const l = v.tipo === 'lida' && v.leitura.confirma ? v.leitura : null, url = v.tipo === 'lida' ? v.url : '', provas: Prova[] = [{ campo: 'nome', valor: n.nome, url: n.url }];
   const pega = (campo: 'telefone' | 'whatsapp' | 'instagram' | 'email') => { const valor = n[campo] || l?.[campo] || ''; if (valor) provas.push({ campo, valor, url: n[campo] ? n.url : url }); return valor; };
   const x = { telefone: pega('telefone'), whatsapp: pega('whatsapp'), instagram: pega('instagram'), email: pega('email') }; if (n.endereco) provas.push({ campo: 'endereco', valor: n.endereco, url: n.url }); if (n.site) provas.push({ campo: 'site', valor: n.site, url: n.url });
-  return { nome: n.nome, segmento: n.segmento, cidade: n.cidade, estado: n.estado, site: v.tipo === 'rede-social' ? '' : n.site, endereco: n.endereco, ...x, fonte: n.url, origem: 'mapa', provas };
+  return { nome: n.nome, segmento: n.segmento, cidade: n.cidade, estado: n.estado, site: v.tipo === 'rede-social' ? '' : n.site, endereco: n.endereco, ...x, fonte: n.url, origem: n.cadastro ? 'cadastro' : 'mapa', provas };
 }
 const idade = (n: Negocio, agora: number) => (n.atualizado ? `Registro no mapa atualizado em ${dataBR(n.atualizado)}.` : 'O mapa não informa quando o registro foi atualizado.') + (agora - n.atualizado > VELHO ? ' É antigo: confirme se o negócio ainda funciona.' : '');
 const contato = (a: { telefone: string; whatsapp?: string; instagram: string; email?: string }) => !!(a.telefone || a.whatsapp || a.instagram || a.email);
@@ -44,8 +44,16 @@ export function decidirAgencia(n: Negocio, v: Visita, agora: number): Decisao {
   const qualificado = nivel !== 'baixa'; b.provas.push({ campo: 'oportunidade', valor: fatos[0], url });
   return { achado: { ...b, nivel, qualificado, necessidade: fatos.join(' '), justificativa: `${n.segmento} em ${n.cidade}, com contato público. ${fatos[0]}`, mensagem, observacoes: idade(n, agora) } };
 }
+/** Barbearia do cadastro da Receita: sabemos que existe e está ativa. Como ela marca horário, só perguntando. */
+function doCadastro(n: Negocio, v: Visita, agora: number): Decisao {
+  const b = base(n, v), celular = /^\(\d\d\) 9/.test(n.telefone), nivel: Nivel = celular ? 'media' : 'baixa', abriu = Date.parse(n.cadastro!.abriu), nova = agora - abriu < 730 * 86400_000, desde = n.cadastro!.abriu.split('-').reverse().join('/');
+  const fato = nova ? `Barbearia aberta há menos de dois anos (${desde}).` : 'Barbearia limitada e ativa, com telefone comercial no cadastro da Receita.'; b.provas.push({ campo: 'oportunidade', valor: fato, url: n.url });
+  return { achado: { ...b, nivel, qualificado: celular, necessidade: `${fato} O cadastro não diz como ela marca horário hoje: pergunte na conversa.`, justificativa: `Barbearia limitada em ${n.cidade}, ativa na Receita Federal${desde ? ` desde ${desde}` : ''}.`, mensagem: abordagem(n), observacoes: `O telefone é o do cadastro da empresa e pode ser do contador. Confirme se fala com ${n.nome} antes de apresentar o produto.` } };
+}
+const abordagem = (n: Negocio) => `Olá, tudo bem? É da ${n.nome}, em ${n.cidade}? Trabalho com o VYRA Studio, um software de agendamento e gestão para barbearias. Hoje vocês marcam os horários pelo WhatsApp ou já usam um sistema? Se fizer sentido, mostro como funciona.`;
 /** VYRA STUDIO PROSPECT: barbearia independente, com contato, sem sistema de agenda à vista. */
 export function decidirStudio(n: Negocio, v: Visita, agora: number): Decisao {
+  if (n.cadastro) return doCadastro(n, v, agora);
   const b = base(n, v), l = v.tipo === 'lida' && v.leitura.confirma ? v.leitura : null; if (l?.agenda) return { recusa: `${n.nome}: já usa ${l.agenda}` }; if (!contato(b)) return { recusa: `${n.nome}: nenhum contato público encontrado` };
   const zap = !!b.whatsapp, celular = zap || /^\(\d\d\) 9/.test(b.telefone), velho = agora - n.atualizado > VELHO, nivel: Nivel = l && zap && !velho ? 'alta' : (celular || b.instagram) && !velho ? 'media' : 'baixa';
   const fatos = [l && l.whatsapp ? 'O site leva o cliente para o WhatsApp e não mostra um sistema de agendamento.' : l ? 'O site não mostra um sistema de agendamento.' : zap ? 'O contato público é o WhatsApp, e não encontramos um sistema de agendamento na fonte.' : 'Não encontramos um sistema de agendamento na fonte.', 'Confirme na conversa como eles marcam horário hoje.']; b.provas.push({ campo: 'oportunidade', valor: fatos[0], url: l && v.tipo === 'lida' ? v.url : n.url });

@@ -5,6 +5,7 @@ import { conferirAchados, type Memoria } from '../src/servicos/rotina-diaria';
 import { BRASIL, MINAS } from '../servidor/pesquisa/cidades';
 import { consulta, ler, telefone, usuario } from '../servidor/pesquisa/mapa';
 import { criarPesquisador, ordemDasCidades } from '../servidor/pesquisa/pesquisador';
+import { celularAtual } from '../servidor/pesquisa/receita';
 import { enderecoInterno, permitido } from '../servidor/pesquisa/rede';
 import { area, DIA, OITO, redeFalsa } from './falsos';
 
@@ -53,14 +54,27 @@ describe('pesquisa da agência', () => {
 });
 describe('pesquisa do studio', () => {
   it('só barbearia independente, com contato e sem sistema de agenda', async () => {
-    const r = await roda('vyra-studio-prospect'), l = r.achados as Achado[]; expect(new Set(l.map((a) => a.nome))).toEqual(new Set(['Barbearia Tesoura Fina', 'Barbearia do Bairro', 'Barbearia Velha'])); expect(l.every((a) => a.estado === 'MG' && a.segmento === 'Barbearia')).toBe(true);
+    const r = await roda('vyra-studio-prospect'), l = r.achados as Achado[]; expect(new Set(l.map((a) => a.nome))).toEqual(new Set(['Barbearia Tesoura Fina', 'Barbearia do Bairro', 'Barbearia Velha', 'Barbearia Numero 51', 'Corte Bom Barber Shop'])); expect(l.every((a) => a.estado === 'MG' && a.segmento === 'Barbearia')).toBe(true);
     expect(por(l, 'Tesoura')).toMatchObject({ nivel: 'alta', whatsapp: '(31) 98888-7777' }); expect(por(l, 'Velha')).toMatchObject({ nivel: 'baixa', qualificado: false }); expect(por(l, 'Velha')!.observacoes).toContain('É antigo'); expect(por(l, 'Bairro')!.mensagem).toContain('VYRA Studio'); expect(r.recusados!.join()).toContain('Navalha: já usa Booksy');
+  });
+  it('do cadastro da Receita, só empresa limitada, ativa e com telefone próprio, sem dados dos sócios', async () => {
+    const r = await roda('vyra-studio-prospect'), l = r.achados as Achado[]; expect(por(l, 'Numero 51')).toMatchObject({ telefone: '(31) 99777-0051', nivel: 'media', qualificado: true, whatsapp: '', origem: 'cadastro', endereco: 'Rua de Teste, 51, Centro', fonte: 'https://minhareceita.org/00000000000051' }); expect(por(l, 'Corte Bom')).toMatchObject({ telefone: '(31) 3333-0052', nivel: 'baixa', qualificado: false });
+    expect(por(l, 'Numero 51')!.necessidade).toContain('não diz como ela marca horário'); expect(JSON.stringify(r)).not.toMatch(/SECRETO|pessoal@teste/); expect([celularAtual('3191146538'), celularAtual('3133334444'), celularAtual('31991146538')]).toEqual(['31991146538', '3133334444', '31991146538']);
+  });
+  it('guarda a lista do mês, não repete a consulta e tira quem já foi usado', async () => {
+    const m = new Map<string, string>(), arquivos = { ler: async (n: string) => m.get(n) ?? null, gravar: async (n: string, t: string) => { m.set(n, t); } }, rede = redeFalsa(), p = (agora: number) => criarPesquisador(rede, { agora: () => agora, pausa: 0, arquivos }), pedidos = () => rede.consultas.filter((c) => c.includes('3106200')).length;
+    const r = await p(OITO).pesquisar('vyra-studio-prospect', VAZIA, S); expect(m.get('cadastro-3106200')).toContain('Numero 51'); const antes = { leads: [], execucoes: [{ situacao: 'concluida', inicio: OITO, vistos: r.vistos, locais: r.locais!.map((l) => ({ ...l, restam: 1 })) } as unknown as Execucao] };
+    await p(OITO + DIA).pesquisar('vyra-studio-prospect', antes, S); expect(pedidos()).toBe(1); expect(m.get('cadastro-3106200')).not.toContain('Numero 51'); await p(OITO + 31 * DIA).pesquisar('vyra-studio-prospect', antes, S); expect(pedidos()).toBe(2);
+  });
+  it('se o mapa ou o cadastro falhar, o outro segura e a falha fica registrada', async () => {
+    const x = await roda('vyra-studio-prospect', redeFalsa({ mapa: async () => { throw new Error('o mapa está cheio agora'); } })); expect((x.achados as Achado[]).map((a) => a.nome).sort()).toEqual(['Barbearia Numero 51', 'Corte Bom Barber Shop']); expect(x.locais![0].erro).toBe('o mapa está cheio agora');
+    const y = await roda('vyra-studio-prospect', redeFalsa({ empresas: async () => { throw new Error('fora'); } })); expect(por(y.achados, 'Tesoura')).toBeTruthy(); await expect(roda('vyra-studio-prospect', redeFalsa({ empresas: async () => { throw new Error('a'); }, mapa: async () => { throw new Error('b'); } }))).rejects.toThrow('fontes');
   });
   it('não volta a quem já foi analisado', async () => {
     const r = await roda('vyra-studio-prospect'), m = { leads: [], execucoes: [{ situacao: 'concluida', inicio: OITO, vistos: r.vistos, locais: r.locais } as unknown as Execucao] }; const x = await roda('vyra-studio-prospect', redeFalsa(), m); expect(x.achados).toEqual([]);
   });
 });
 describe('falhas', () => {
-  it('sem o mapa, a pesquisa falha com o motivo', async () => { await expect(roda('vyra-prospect', redeFalsa({ mapa: async () => { throw new Error('o mapa não respondeu'); } }))).rejects.toThrow('não conseguiu consultar o mapa: o mapa não respondeu'); });
+  it('sem o mapa, a pesquisa falha com o motivo', async () => { await expect(roda('vyra-prospect', redeFalsa({ mapa: async () => { throw new Error('o mapa não respondeu'); } }))).rejects.toThrow('não conseguiu consultar as fontes: o mapa não respondeu'); });
   it('uma cidade com erro fica registrada e as outras seguem', async () => { const boa = redeFalsa(); let n = 0; const r = await roda('vyra-prospect', redeFalsa({ mapa: (c, s) => { if (!n++) throw new Error('o mapa não respondeu'); return boa.mapa(c, s); } })); expect(r.locais![0]).toMatchObject({ nome: 'São Paulo, SP', erro: 'o mapa não respondeu' }); expect((r.achados as Achado[]).length).toBeGreaterThan(0); });
 });

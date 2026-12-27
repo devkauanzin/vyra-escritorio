@@ -2,12 +2,15 @@ import { BlobNotFoundError, BlobPreconditionFailedError, get, put } from '@verce
 import { Conflito, type Deposito } from './cofre';
 
 /** Vercel Blob privado. Produção e testes ficam em pastas separadas: dado de teste nunca chega aos leads reais. */
-export function depositoBlob(pasta: string): Deposito {
+/** Listas que podem ser refeitas: gravar por cima não perde nada. */
+interface ComTroca extends Deposito { trocar(nome: string, texto: string): Promise<void> }
+export function depositoBlob(pasta: string): ComTroca {
   return {
     async ler(nome) {
       try { const r = await get(`${pasta}/${nome}`, { access: 'private', useCache: false }); return r?.statusCode === 200 ? { texto: await new Response(r.stream).text(), marca: r.blob.etag } : null; }
       catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
     },
+    async trocar(nome, texto) { await put(`${pasta}/${nome}`, texto, { access: 'private', contentType: 'application/json', cacheControlMaxAge: 60, allowOverwrite: true }); },
     async gravar(nome, texto, marca) {
       try { return (await put(`${pasta}/${nome}`, texto, { access: 'private', contentType: 'application/json', cacheControlMaxAge: 60, ...(marca ? { allowOverwrite: true, ifMatch: marca } : { allowOverwrite: false }) })).etag; }
       catch (e) { if (e instanceof BlobPreconditionFailedError || (!marca && e instanceof Error && /already exists/i.test(e.message))) throw new Conflito(); throw e; }

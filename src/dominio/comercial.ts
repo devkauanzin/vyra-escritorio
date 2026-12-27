@@ -8,7 +8,7 @@ export const COMERCIAIS: ComercialId[] = ['vyra-prospect', 'vyra-studio-prospect
 export const ehComercial = (x: unknown): x is ComercialId => COMERCIAIS.includes(x as ComercialId);
 export const nomeComercial = (id: ComercialId) => agente(id).nome;
 
-export type Origem = 'indicacao' | 'busca' | 'mapa' | 'rede-social' | 'contato-recebido' | 'evento' | 'outro';
+export type Origem = 'indicacao' | 'busca' | 'mapa' | 'rede-social' | 'contato-recebido' | 'evento' | 'outro' | 'cadastro';
 export type SituacaoLead = 'novo' | 'qualificado' | 'descartado';
 export type Canal = 'whatsapp' | 'email' | 'telefone' | 'instagram' | 'presencial';
 export type EtapaOportunidade = 'aberta' | 'proposta' | 'ganha' | 'perdida';
@@ -42,7 +42,7 @@ export interface DadosEntrega { formato: Formato; informacoes: string; observaco
 export interface EntregaMissao extends DadosEntrega { id: string; agente: ComercialId; tarefa: string; missao: string; em: number; autor: Ator; encontrados: number; qualificados: number; consolidacao: string | null }
 export interface Consolidacao { id: string; titulo: string; texto: string; em: number; autor: Ator; entregas: string[] }
 
-export const ORIGENS: Record<Origem, string> = { busca: 'Busca na internet', mapa: 'Mapa', 'rede-social': 'Rede social', indicacao: 'Indicação', 'contato-recebido': 'Entrou em contato', evento: 'Evento', outro: 'Outra' };
+export const ORIGENS: Record<Origem, string> = { busca: 'Busca na internet', mapa: 'Mapa', cadastro: 'Cadastro público de empresas', 'rede-social': 'Rede social', indicacao: 'Indicação', 'contato-recebido': 'Entrou em contato', evento: 'Evento', outro: 'Outra' };
 export const SITUACOES_LEAD: Record<SituacaoLead, string> = { novo: 'A analisar', qualificado: 'Qualificado', descartado: 'Descartado' };
 export const CANAIS: Record<Canal, string> = { whatsapp: 'WhatsApp', email: 'E-mail', telefone: 'Telefone', instagram: 'Instagram', presencial: 'Presencial' };
 export const ETAPAS: Record<EtapaOportunidade, string> = { aberta: 'Aberta', proposta: 'Proposta enviada', ganha: 'Ganha', perdida: 'Perdida' };

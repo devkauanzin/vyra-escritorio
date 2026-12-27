@@ -1,16 +1,17 @@
 import { lookup } from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
+import { setTimeout as espera } from 'node:timers/promises';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 
 export interface Resposta { url: string; status: number; corpo: string }
 export type Motivo = 'dns' | 'certificado' | 'tempo' | 'proibido' | 'robos' | 'erro';
 export class FalhaRede extends Error { constructor(readonly motivo: Motivo, m: string) { super(m); } }
-export interface Rede { mapa(consulta: string, sinal: AbortSignal): Promise<unknown>; pagina(url: string, sinal: AbortSignal): Promise<Resposta> }
+export interface Rede { /** Todas as empresas da busca, juntando as páginas. */ empresas(url: string, sinal: AbortSignal): Promise<unknown[]>; mapa(consulta: string, sinal: AbortSignal): Promise<unknown>; pagina(url: string, sinal: AbortSignal): Promise<Resposta> }
 
 /** Servidor público do OpenStreetMap que aceita qualquer projeto, sem conta e sem chave. */
-export const MAPA = 'https://overpass.private.coffee/api/interpreter', QUEM = 'PesquisaDeNegocios/1.0', LIMITE = 1_500_000;
+export const MAPA = 'https://overpass.private.coffee/api/interpreter', QUEM = 'PesquisaDeNegocios/1.0', LIMITE = 1_500_000, TENTATIVAS_MAPA = 6, ESPERA_MAPA = 11_000;
 
 const internos = new BlockList();
 for (const [r, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]] as const) internos.addSubnet(r, n, 'ipv4');
@@ -47,10 +48,27 @@ export function permitido(robos: string, caminho: string) {
   for (const x of robos.split(/\r?\n/)) { const m = /^\s*(user-agent|disallow|allow)\s*:\s*([^#]*)/i.exec(x); if (!m) continue; const v = m[2].trim(); if (/^user/i.test(m[1])) { if (regras) { vale = false; regras = false; } if (v === '*') vale = true; } else { regras = true; if (vale && v) l.push([/^allow/i.test(m[1]), v.replace(/\*.*$|\$$/g, '')]); } }
   const m = l.filter(([, p]) => caminho.startsWith(p)).sort((a, b) => b[1].length - a[1].length || Number(b[0]) - Number(a[0]))[0]; return !m || m[0];
 }
+/** Busca aberta de empresas. As amplas entram numa fila: a fonte diz quanto esperar, e nós esperamos. */
+async function empresas(url: string, sinal: AbortSignal): Promise<unknown[]> {
+  const l: unknown[] = [], pede = async (u: URL) => {
+    for (let vez = 1; ; vez++) {
+      const r = await fetch(u, { headers: { accept: 'application/json', 'user-agent': QUEM }, signal: AbortSignal.any([sinal, AbortSignal.timeout(60_000)]) }).catch(() => { throw new Error('o cadastro de empresas não respondeu'); }), x = await r.json().catch(() => null) as { job?: string; data?: unknown[]; cursor?: string | null } | null, pausa = Math.min(30, Math.max(5, Number(r.headers.get('retry-after')) || 15)) * 1000;
+      if (r.status === 200 && Array.isArray(x?.data)) return x; if (vez >= 10 || ![202, 429, 503].includes(r.status)) throw new Error(`o cadastro de empresas recusou a busca (${r.status})`);
+      if (r.status === 202 && x?.job) { u = new URL('/', u); u.searchParams.set('job', x.job); } await espera(pausa, undefined, { signal: sinal });
+    }
+  };
+  for (let cursor = '', i = 0; i < 8; i++) { const u = new URL(url); u.searchParams.set('limit', '1024'); if (cursor) u.searchParams.set('cursor', cursor); const x = await pede(u); l.push(...x.data!); if (!x.cursor || x.data!.length < 1024) return l; cursor = x.cursor; }
+  return l;
+}
 export const redeReal: Rede = {
+  empresas,
+  /** O servidor do mapa é gratuito e às vezes está cheio. Ele pede 10 segundos de espera, e nós esperamos. */
   async mapa(consulta, sinal) {
-    const r = await fetch(MAPA, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': QUEM }, body: new URLSearchParams({ data: consulta }), signal: AbortSignal.any([sinal, AbortSignal.timeout(75_000)]) }).catch((e) => { throw new Error(e?.name === 'TimeoutError' ? 'o mapa demorou demais para responder' : 'o mapa não respondeu'); });
-    if (!r.ok) throw new Error(`o mapa recusou a consulta (${r.status})`); try { return await r.json(); } catch { throw new Error('o mapa devolveu uma resposta ilegível'); }
+    for (let vez = 1; ; vez++) {
+      const r = await fetch(MAPA, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': QUEM }, body: new URLSearchParams({ data: consulta }), signal: AbortSignal.any([sinal, AbortSignal.timeout(75_000)]) }).catch((e) => { throw new Error(e?.name === 'TimeoutError' ? 'o mapa demorou demais para responder' : 'o mapa não respondeu'); });
+      if ([429, 502, 503, 504].includes(r.status) && vez < TENTATIVAS_MAPA) { await r.body?.cancel(); await espera(ESPERA_MAPA + Math.random() * 3000, undefined, { signal: sinal }); continue; }
+      if (!r.ok) throw new Error([429, 502, 503, 504].includes(r.status) ? 'o mapa está cheio agora' : `o mapa recusou a consulta (${r.status})`); try { return await r.json(); } catch { throw new Error('o mapa devolveu uma resposta ilegível'); }
+    }
   },
   async pagina(url, sinal) {
     const s = AbortSignal.any([sinal, AbortSignal.timeout(12_000)]), u = new URL(url);

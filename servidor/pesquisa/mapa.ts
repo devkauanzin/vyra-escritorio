@@ -3,7 +3,7 @@ import type { Pagina } from '../../src/servicos/rotina-diaria';
 import type { Cidade } from './cidades';
 
 /** Um estabelecimento do mapa, com os contatos que o próprio registro traz. */
-export interface Negocio { nome: string; segmento: string; cidade: string; estado: string; url: string; texto: string; site: string; instagram: string; telefone: string; whatsapp: string; email: string; endereco: string; atualizado: number }
+export interface Negocio { nome: string; segmento: string; cidade: string; estado: string; url: string; texto: string; site: string; instagram: string; telefone: string; whatsapp: string; email: string; endereco: string; atualizado: number; /** Veio do cadastro de empresas, não do mapa. */ cadastro?: { /** AAAA-MM-DD */ abriu: string } }
 
 const SEGMENTOS: [string, string, string][] = [
   ['amenity', 'dentist', 'Dentista'], ['amenity', 'clinic', 'Clínica'], ['amenity', 'doctors', 'Consultório médico'], ['amenity', 'veterinary', 'Clínica veterinária'], ['amenity', 'driving_school', 'Autoescola'], ['amenity', 'language_school', 'Escola de idiomas'],
@@ -15,8 +15,10 @@ const texto = (t: string) => t.replace(/[\\"]/g, '\\$&');
 export function consulta(agente: ComercialId, [cidade, uf]: Cidade) {
   const area = uf === 'DF' ? 'area["ISO3166-2"="BR-DF"]["admin_level"="4"]->.c;' : `area["ISO3166-2"="BR-${uf}"]["admin_level"="4"]->.uf;rel(area.uf)["boundary"="administrative"]["admin_level"="8"]["name"="${texto(cidade)}"];map_to_area->.c;`;
   const chaves = [...new Set(SEGMENTOS.map(([k]) => k))].map((k) => `nwr(area.c)["name"][!"brand"]["${k}"~"^(${SEGMENTOS.filter(([c]) => c === k).map(([, v]) => v).join('|')})$"][~"^(contact:)?(phone|mobile|whatsapp)$"~"."];`).join('');
+  // pedido pequeno: o servidor é gratuito e recusa os grandes quando está cheio
+  const studio = agente === 'vyra-studio-prospect';
   // ".c out tags" devolve a própria cidade: sem ela, a consulta não valeu
-  return `[out:json][timeout:60][maxsize:134217728];${area}.c out tags;(${agente === 'vyra-studio-prospect' ? 'nwr(area.c)["name"][!"brand"]["shop"~"^(hairdresser|barber)$"];' : chaves});out meta center;`;
+  return `[out:json][timeout:${studio ? 25 : 40}][maxsize:${studio ? 33554432 : 67108864}];${area}.c out tags;(${studio ? 'nwr(area.c)["name"][!"brand"]["shop"~"^(hairdresser|barber)$"];' : chaves});out meta center 3000;`;
 }
 
 const DDD = /^[1-9][1-9]/;
