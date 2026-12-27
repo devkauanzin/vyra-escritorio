@@ -1,13 +1,15 @@
 import { BlobNotFoundError, BlobPreconditionFailedError, del, get, list, put } from '@vercel/blob';
 import { Conflito, type Deposito } from './cofre';
 
+/** Arquivo que passa de certo tamanho chega compactado, com a marca "fraca" (W/). A gravação só aceita a forte: sem isto, toda mudança seria recusada. */
+export const marcaForte = (m: string) => m.replace(/^W\//, '');
 /** Vercel Blob privado. Produção e testes ficam em pastas separadas: dado de teste nunca chega aos leads reais. */
 /** Listas que podem ser refeitas: gravar por cima não perde nada. */
 interface ComTroca extends Deposito { trocar(nome: string, texto: string): Promise<void> }
 export function depositoBlob(pasta: string): ComTroca {
   return {
     async ler(nome) {
-      try { const r = await get(`${pasta}/${nome}`, { access: 'private', useCache: false }); return r?.statusCode === 200 ? { texto: await new Response(r.stream).text(), marca: r.blob.etag } : null; }
+      try { const r = await get(`${pasta}/${nome}`, { access: 'private', useCache: false }); return r?.statusCode === 200 ? { texto: await new Response(r.stream).text(), marca: marcaForte(r.blob.etag) } : null; }
       catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
     },
     async trocar(nome, texto) { await put(`${pasta}/${nome}`, texto, { access: 'private', contentType: 'application/json', cacheControlMaxAge: 60, allowOverwrite: true }); },

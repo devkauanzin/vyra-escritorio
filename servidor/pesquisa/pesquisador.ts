@@ -25,6 +25,7 @@ async function visitar(n: Negocio, rede: Rede, sinal: AbortSignal, ano: number):
   const abre = async (url: string) => { try { return { r: await rede.pagina(url, sinal) }; } catch (e) { if (sinal.aborted) throw e; return { f: e instanceof FalhaRede ? e : new FalhaRede('erro', 'sem resposta') }; } };
   const seguro = n.site.replace(/^http:/, 'https:'), comum = n.site.replace(/^https:/, 'http:'); let a = await abre(seguro), extra: Sinal | null = null;
   if (a.f && ['certificado', 'erro'].includes(a.f.motivo)) { const motivo = a.f.motivo, b = await abre(comum); if (b.r) { a = b; if (motivo === 'certificado') extra = 'certificado'; } else if (motivo === 'certificado') return { visita: { tipo: 'fora', url: n.site, motivo: a.f.message } }; }
+  if (a.f?.motivo === 'dns') { const u = new URL(seguro); u.hostname = u.hostname.startsWith('www.') ? u.hostname.slice(4) : `www.${u.hostname}`; const b = await abre(u.href); if (b.r || b.f.motivo !== 'dns') a = b; } // com e sem www
   if (a.f) return { visita: a.f.motivo === 'dns' ? { tipo: 'fora', url: n.site, motivo: a.f.message } : { tipo: 'sem-conclusao', url: n.site, motivo: a.f.message } };
   const r = a.r!; if (r.status === 404) return { visita: { tipo: 'fora', url: n.site, motivo: 'a página não foi encontrada (erro 404)' }, pagina: { url: r.url, texto: `Resposta ${r.status}` } }; if (r.status >= 400) return { visita: { tipo: 'sem-conclusao', url: n.site, motivo: `resposta ${r.status}` } };
   if (SOCIAL.test(new URL(r.url).hostname)) return { visita: { tipo: 'rede-social', url: r.url } };

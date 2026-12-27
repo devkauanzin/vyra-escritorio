@@ -6,7 +6,7 @@ import { proximaExecucao, situacaoReal } from '../src/dominio/rotina';
 import { relatorioDoDia, rodarAgente, type Pesquisador } from '../src/servicos/rotina-diaria';
 import { criarApi } from '../servidor/api';
 import { CofreServidor, Conflito, LIMITE } from '../servidor/cofre';
-import { depositoMemoria } from '../servidor/deposito';
+import { depositoMemoria, marcaForte } from '../servidor/deposito';
 import { criarPesquisador } from '../servidor/pesquisa/pesquisador';
 import { DIA, OITO, redeFalsa } from './falsos';
 
@@ -93,6 +93,7 @@ describe('aparelhos', () => {
   });
 });
 describe('guarda', () => {
+  it('grava com a marca forte, mesmo quando a base chega compactada', () => { expect([marcaForte('W/"a1"'), marcaForte('"a1"')]).toEqual(['"a1"', '"a1"']); });
   it('separar e juntar devolve a mesma operação', async () => { await relogio(VP); await relogio(SP); const c = new CofreServidor(dep, () => agora); await c.executar({ tipo: 'criarTarefa', titulo: 'T', descricao: '', agente: 'ops', projeto: null, prioridade: 'alta', acao: 'publicar' }, VOCE); await c.executar({ tipo: 'criarTarefa', titulo: 'M', descricao: '', agente: VP, projeto: null, prioridade: 'alta', acao: null }, VOCE); const o = await c.ler(); expect(juntar(separar(o))).toEqual(o); });
   it('tarefa que muda de responsável muda de base sem se duplicar', async () => { const c = new CofreServidor(dep, () => agora), t = await c.executar({ tipo: 'criarTarefa', titulo: 'T', descricao: '', agente: VP, projeto: null, prioridade: 'alta', acao: 'publicar' }, VOCE); await c.executar({ tipo: 'editarTarefa', tarefa: (t as { id: string }).id, titulo: 'T', descricao: '', agente: 'ops', projeto: null, prioridade: 'alta', acao: 'publicar' }, VOCE); const o = await c.ler(); expect(o.tarefas).toHaveLength(1); expect(JSON.parse(arquivo(VP)).parte.tarefas).toEqual([]); });
   it('para antes do limite gratuito, e a rotina tem folga', async () => { const c = new CofreServidor(dep, () => agora), M = { tipo: 'enviarMensagem', agente: VP, texto: 'x' } as const; await c.executar(M, VOCE); const x = JSON.parse(arquivo(VP)); x.uso.gravacoes = LIMITE.pessoa; dep.m.set(`${VP}.json`, { texto: JSON.stringify(x), marca: 'k' }); const k = await entra(), r = await api.estado(pede({ acao: 'enviar', pedidos: [{ chave: 'chave12345', em: agora, ids: ['abcdefgh1'], comando: M }] }, k)); expect(r.status).toBe(429); expect((await (await relogio(VP)).json()).resultado).toBe('concluida'); agora += 31 * DIA; expect((await c.executar(M, VOCE)).ok).toBe(true); });

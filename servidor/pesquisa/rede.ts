@@ -41,11 +41,15 @@ async function segue(url: string, sinal: AbortSignal): Promise<Resposta> {
   let u = new URL(url);
   for (let i = 0; i < 5; i++) {
     if (!/^https?:$/.test(u.protocol) || u.port || u.username || isIP(u.hostname.replace(/^\[|\]$/g, ''))) throw new FalhaRede('proibido', 'endereço não permitido');
-    const r = await pede(u, sinal); if (r.status >= 300 && r.status < 400 && r.vai) { try { u = new URL(r.vai, u); } catch { throw new FalhaRede('erro', 'redirecionamento inválido'); } continue; }
+    const r = await pede(u, sinal).catch(async (e) => { if (e instanceof FalhaRede && e.motivo === 'dns' && !(await naoExiste(u.hostname, sinal))) throw new FalhaRede('erro', 'não deu para confirmar o endereço do site'); throw e; }); if (r.status >= 300 && r.status < 400 && r.vai) { try { u = new URL(r.vai, u); } catch { throw new FalhaRede('erro', 'redirecionamento inválido'); } continue; }
     const cs = /charset=["']?([\w-]+)/i.exec(r.tipo)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(r.corpo.subarray(0, 2048).toString('latin1'))?.[1] ?? 'utf-8'; let t: string; try { t = new TextDecoder(cs).decode(r.corpo); } catch { t = r.corpo.toString('utf8'); }
     return { url: u.href, status: r.status, corpo: t };
   }
   throw new FalhaRede('erro', 'redirecionamentos demais');
+}
+/** Dizer a um negócio que o endereço do site não existe exige certeza: um segundo serviço de nomes precisa concordar. */
+export async function naoExiste(host: string, sinal: AbortSignal, busca: typeof fetch = fetch): Promise<boolean> {
+  try { const r = await busca(`https://dns.google/resolve?name=${encodeURIComponent(host)}&type=A`, { signal: AbortSignal.any([sinal, AbortSignal.timeout(5000)]) }); return r.ok && (await r.json() as { Status?: number }).Status === 3; } catch { return false; }
 }
 /** robots.txt: respeita quem pede para não ser visitado por robôs. */
 export function permitido(robos: string, caminho: string) {

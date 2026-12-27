@@ -7,7 +7,7 @@ import { consulta, ler, telefone, usuario } from '../servidor/pesquisa/mapa';
 import { agendaEm } from '../servidor/pesquisa/pagina';
 import { criarPesquisador, ordemDasCidades } from '../servidor/pesquisa/pesquisador';
 import { celularAtual } from '../servidor/pesquisa/receita';
-import { enderecoInterno, permitido } from '../servidor/pesquisa/rede';
+import { enderecoInterno, FalhaRede, naoExiste, permitido } from '../servidor/pesquisa/rede';
 import { area, DIA, OITO, redeFalsa } from './falsos';
 
 const VAZIA: Memoria = { leads: [], execucoes: [] }, S = new AbortController().signal, UMA = { agora: () => OITO, pausa: 0 };
@@ -65,6 +65,11 @@ describe('pesquisa do studio', () => {
   });
   it('site que termina em erro 404 continua com prova da oportunidade', async () => {
     const f = redeFalsa(), r = await roda('vyra-prospect', { ...f, pagina: async (u) => ({ url: `${u}inicio`, status: 404, corpo: '' }) }), c = conferirAchados(r.achados, r.paginas).achados.find((a) => a.necessidade.includes('404'))!; expect(c.provas!.find((p) => p.campo === 'oportunidade')!.url).toMatch(/inicio$/);
+  });
+  it('só diz que o site não existe com e sem www, e com um segundo serviço de nomes', async () => {
+    const f = redeFalsa(), com = (www: (u: string) => Promise<never>) => roda('vyra-prospect', { ...f, pagina: (u) => (u.includes('//www.') ? www(u) : Promise.reject(new FalhaRede('dns', 'o endereço não existe'))) }), diz = async (r: ReturnType<typeof roda>) => ((await r).achados as Achado[]).some((a) => a.necessidade.includes('não existe'));
+    expect(await diz(com(async () => { throw new FalhaRede('dns', 'o endereço não existe'); }))).toBe(true); expect(await diz(com(async () => { throw new FalhaRede('erro', 'x'); }))).toBe(false);
+    const nomes = (x: number | null) => naoExiste('a.com.br', S, (async () => { if (x === null) throw new Error(); return Response.json({ Status: x }); }) as typeof fetch); expect([await nomes(3), await nomes(0), await nomes(2), await nomes(null)]).toEqual([true, false, false, false]);
   });
   it('guarda a lista do mês, não repete a consulta e tira quem já foi usado', async () => {
     const m = new Map<string, string>(), arquivos = { ler: async (n: string) => m.get(n) ?? null, gravar: async (n: string, t: string) => { m.set(n, t); } }, rede = redeFalsa(), p = (agora: number) => criarPesquisador(rede, { agora: () => agora, pausa: 0, arquivos }), pedidos = () => rede.consultas.filter((c) => c.includes('3106200')).length;
