@@ -12,11 +12,13 @@ Toda mudança é um **comando** aplicado por uma função pura, `aplicar(estado,
 
 | Pasta | Responsabilidade |
 |---|---|
-| `src/dominio/agentes.ts` | Os dez agentes, setores, status e disponibilidade |
+| `src/dominio/agentes.ts` | Os doze agentes, setores, status e disponibilidade |
 | `src/dominio/tarefas.ts`, `projetos.ts`, `aprovacoes.ts` | Tipos e regras de cada central |
 | `src/dominio/auditoria.ts` | Formato do histórico, que só cresce |
 | `src/dominio/acesso.ts` | Quem pode executar cada comando |
 | `src/dominio/operacao.ts` | Aplica comandos e calcula os números do início |
+| `src/dominio/comercial.ts`, `operacao-comercial.ts` | Leads, oportunidades, abordagens, conversas e entregas |
+| `src/dominio/rotina.ts`, `src/servicos/rotina-diaria.ts` | Regras da pesquisa diária, ainda sem servidor. Ver `docs/ROTINA_DIARIA.md` |
 | `src/armazenamento/` | Guarda no aparelho, valida, sincroniza abas, copia e restaura |
 | `src/servicos/` | Contrato de IA e orquestrador |
 | `src/integracoes/` | Portão das ações externas |
@@ -39,8 +41,22 @@ Status: `IDLE`, `WORKING`, `WAITING_APPROVAL`, `COMPLETED`, `ERROR`. A conexão 
 | Direção | MANAGER | Sala de vidro |
 | Estratégia | STRATEGIST, RESEARCH | Antiga Prospecção |
 | Criação | CREATIVE, COPYWRITER, SEO | Antigo Marketing |
-| Engenharia | FRONTEND, BACKEND | Antigo Desenvolvimento, com uma mesa livre |
+| Engenharia | FRONTEND, BACKEND | Antigo Desenvolvimento, ilha da esquerda |
 | Operações | QA, OPS | Antigo Studio Barber |
+| Comercial VYRA | VYRA PROSPECT | Ilha ao lado da Engenharia, lugar do fundo |
+| Comercial VYRA Studio | VYRA STUDIO PROSPECT | Mesma ilha, lugar da frente |
+
+Os dois novos usam lugares que já existiam. Nenhum móvel foi criado, retirado ou trocado de lugar.
+
+## Comercial
+
+- Cada lead pertence a um agente e não muda de lista. Um agente comercial não lê nem altera a lista do outro. O MANAGER lê as duas, em separado.
+- Todo lead exige origem e fonte. O que não foi encontrado fica em branco.
+- O que um agente registrar entra como "Não conferido" até uma pessoa confirmar.
+- Uma abordagem é um texto, não um envio. Ela gera um pedido de aprovação. Aprovada, a pessoa copia, envia pelo próprio aplicativo e marca. Mudar o contato ou descartar o lead derruba a aprovação.
+- A conversa junta mensagens, missões, entregas e pesquisas. Sem IA, o agente não responde, e a tela diz isso.
+- A entrega conta os leads ligados à missão. A pessoa não digita os números.
+- Hoje quem consolida é a pessoa. O MANAGER já tem permissão para quando houver IA.
 
 ## Tarefas e aprovações
 
@@ -66,7 +82,7 @@ Ainda não existe: a fila que executa as tarefas do plano em sequência, a retom
 
 ## Dados
 
-Ficam no `localStorage`, em `vyra:operacao:v1`. Antes de cada comando o armazém relê o disco, então duas abas não se sobrescrevem. Dados ilegíveis são separados em outra chave, nunca apagados. Os pedidos da versão anterior viram solicitações do MANAGER, e a chave antiga é mantida.
+Ficam no `localStorage`, em `vyra:operacao:v2`. Os dados da versão 1 são convertidos na primeira abertura, e a chave antiga fica intacta. Se a versão anterior voltar ao ar, ela reabre os dados antigos, sem o que foi feito depois. Antes de cada comando o armazém relê o disco, então duas abas não se sobrescrevem. Dados ilegíveis são separados em outra chave, nunca apagados. Os pedidos da versão anterior viram solicitações do MANAGER, e a chave antiga é mantida.
 
 ## Segurança
 
@@ -107,7 +123,7 @@ revoke update, delete on registros from public;
 
 ## Planta
 
-Segue a imagem de referência: mesas abertas à esquerda, copa ao fundo, sala de vidro à direita, recepção, estar e balcão de café. A Direção ocupa a sala de vidro. Os outros quatro setores ocupam as ilhas de mesas. A marca VYRA está na parede principal e na recepção.
+Segue a imagem de referência: mesas abertas à esquerda, copa ao fundo, sala de vidro à direita, recepção, estar e balcão de café. A Direção ocupa a sala de vidro. Os outros seis setores ocupam as ilhas de mesas. A marca VYRA está na parede principal e na recepção.
 
 ## Limitações
 
@@ -119,7 +135,7 @@ Segue a imagem de referência: mesas abertas à esquerda, copa ao fundo, sala de
 
 ## Servidor dos agentes
 
-Proposta: Cloudflare Workers com Durable Objects.
+Proposta: Cloudflare Workers com Durable Objects. Relógio, busca, banco e migração estão detalhados em `docs/ROTINA_DIARIA.md`.
 
 - Um objeto por agente, com memória própria (SQLite) e alarme para acordar sozinho.
 - Um objeto para a central, que aplica os comandos de `operacao.ts` e transmite o estado ao aplicativo por WebSocket.

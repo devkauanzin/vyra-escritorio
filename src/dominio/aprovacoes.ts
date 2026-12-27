@@ -4,7 +4,7 @@ export type AcaoSensivel = 'publicar' | 'contratar' | 'gastar' | 'mensagem-exter
 /** "usada" impede que uma autorização sirva para duas execuções. */
 export type SituacaoAprovacao = 'pendente' | 'aprovada' | 'recusada' | 'usada' | 'cancelada';
 export interface Aprovacao {
-  id: string; acao: AcaoSensivel; titulo: string; detalhe: string; tarefa: string | null; pedidaPor: Ator; pedidaEm: number; situacao: SituacaoAprovacao;
+  id: string; acao: AcaoSensivel; titulo: string; detalhe: string; tarefa: string | null; /** Lead da abordagem, quando houver. */ lead?: string; pedidaPor: Ator; pedidaEm: number; situacao: SituacaoAprovacao;
   /** Conteúdo exato que será executado. A integração recebe isto, e não algo enviado depois. */
   dados: Record<string, string>;
   decisao?: { por: Ator; em: number; nota: string };

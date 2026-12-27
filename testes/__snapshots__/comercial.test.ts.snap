@@ -1,0 +1,76 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`equipe comercial > os dez originais continuam iguais e só entram os dois novos 1`] = `
+[
+  [
+    "manager",
+    "MANAGER",
+    "direcao",
+    "Coordenação central",
+    "Recebe as solicitações, divide em tarefas, escolhe os responsáveis e reúne as entregas.",
+  ],
+  [
+    "strategist",
+    "STRATEGIST",
+    "estrategia",
+    "Planejamento estratégico",
+    "Define objetivos, público, prioridades e o caminho de cada projeto.",
+  ],
+  [
+    "research",
+    "RESEARCH",
+    "estrategia",
+    "Pesquisa e inteligência de mercado",
+    "Levanta mercado, concorrentes e referências, sempre com a fonte.",
+  ],
+  [
+    "creative",
+    "CREATIVE",
+    "criacao",
+    "Direção de arte e identidade visual",
+    "Define a direção visual e cuida da consistência da marca.",
+  ],
+  [
+    "copywriter",
+    "COPYWRITER",
+    "criacao",
+    "Redação e conteúdo",
+    "Escreve textos de páginas, posts, anúncios e propostas.",
+  ],
+  [
+    "seo",
+    "SEO",
+    "criacao",
+    "Otimização e posicionamento",
+    "Trabalha palavras-chave, estrutura das páginas e presença nas buscas.",
+  ],
+  [
+    "frontend",
+    "FRONTEND",
+    "engenharia",
+    "Desenvolvimento frontend",
+    "Constrói as telas e a experiência em cada aparelho.",
+  ],
+  [
+    "backend",
+    "BACKEND",
+    "engenharia",
+    "Desenvolvimento backend",
+    "Constrói dados, regras e integrações no servidor.",
+  ],
+  [
+    "qa",
+    "QA",
+    "operacoes",
+    "Testes e controle de qualidade",
+    "Confere cada entrega antes de ela seguir.",
+  ],
+  [
+    "ops",
+    "OPS",
+    "operacoes",
+    "Infraestrutura e publicação",
+    "Cuida de hospedagem, publicação e monitoramento.",
+  ],
+]
+`;

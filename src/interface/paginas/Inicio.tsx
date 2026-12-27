@@ -19,6 +19,8 @@ export function Inicio({ o, titulo }: { o: Operacao; titulo: T }) {
       <ul className="lista">{SETORES.map((s) => (
         <li key={s.id}><button onClick={() => ir(s.id)}><span className="cresce"><b>{s.nome}</b><small>{agentesDo(s.id).map((a) => a.nome).join(', ')}</small></span>
           <span className="sinais">{agentesDo(s.id).map((a) => <span key={a.id}><Sinal e={gestual(o, a.id)} /><i className="oculto">{a.nome}: {textoGestual(gestual(o, a.id))}</i></span>)}</span></button></li>))}
+        <li><button onClick={() => ir('conversas')}><span className="cresce"><b>Central de Conversas</b><small>Mensagens e missões dos agentes comerciais.</small></span></button></li>
+        <li><button onClick={() => ir('entregas')}><span className="cresce"><b>Caixa de Entregas</b><small>Resultados e relatórios comerciais.</small></span></button></li>
         <li><button onClick={() => ir('historico')}><span className="cresce"><b>Histórico</b><small>Tudo que foi feito, e a cópia de segurança.</small></span></button></li>
       </ul>
       {ios && <p className="nota">Para instalar no iPhone, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>}

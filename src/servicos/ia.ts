@@ -1,11 +1,15 @@
 import type { Agente, AgenteId } from '../dominio/agentes';
 import type { AcaoSensivel } from '../dominio/aprovacoes';
+import type { ComercialId, EntregaMissao, indicadores, Lead, Mensagem } from '../dominio/comercial';
 import type { DadosTarefa } from '../dominio/operacao';
 import type { Projeto } from '../dominio/projetos';
 import type { Tarefa } from '../dominio/tarefas';
 
 /** O que um agente recebe para trabalhar. */
-export interface PedidoIA { agente: Agente; tarefa: Tarefa; projeto: Projeto | null; entregasAnteriores: { titulo: string; conteudo: string }[] }
+export interface PedidoIA { agente: Agente; tarefa: Tarefa; projeto: Projeto | null; entregasAnteriores: { titulo: string; conteudo: string }[];
+  /** Só do próprio agente comercial. O MANAGER recebe os dois, em separado. */
+  comercial: Carteira[] }
+export interface Carteira { agente: ComercialId; indicadores: ReturnType<typeof indicadores>; leads: Lead[]; conversa: Mensagem[]; entregas: EntregaMissao[] }
 export type RespostaIA =
   | { tipo: 'entrega'; titulo: string; conteudo: string }
   | { tipo: 'aprovacao'; acao: AcaoSensivel; titulo: string; detalhe: string; dados: Record<string, string> };

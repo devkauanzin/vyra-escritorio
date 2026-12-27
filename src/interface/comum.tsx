@@ -23,6 +23,9 @@ export const Voltar = ({ para, texto }: { para: string; texto: string }) => <but
 export const Vazio = ({ children }: { children: ReactNode }) => <p className="vazio">{children}</p>;
 export const data = (em: number) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 export const nomeAtor = (a: Ator) => (a.tipo === 'humano' ? 'Você' : a.tipo === 'agente' ? agente(a.id).nome : 'Sistema');
+/** Só http e https viram link. O resto fica como texto. */
+export const Links = ({ itens }: { itens: string[] }) => <ul className="links">{itens.map((x, i) => <li key={i}>{/^https?:\/\/\S+$/.test(x) ? <a className="elo" href={x} target="_blank" rel="noreferrer noopener">{x}</a> : x}</li>)}</ul>;
+export const conta = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`;
 export const Erro = ({ children }: { children: string }) => <p className="falha" role="alert">{children}</p>;
 
 export function Campo({ nome, children }: { nome: string; children: (id: string) => ReactNode }) { const id = useId(); return <div className="campo"><label htmlFor={id}>{nome}</label>{children(id)}</div>; }

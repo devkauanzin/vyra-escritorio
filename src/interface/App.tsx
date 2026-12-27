@@ -8,6 +8,8 @@ import { Sinal, Vazio, Voltar } from './comum';
 import { armazem, gestos, gestual, useOperacao } from './dados';
 import { Agentes, VerAgente, VerSetor } from './paginas/Agentes';
 import { Aprovacoes } from './paginas/Aprovacoes';
+import { Conversa, Conversas, Leads, NovoLead, VerLead } from './paginas/Comercial';
+import { Entregas, VerEntrega, VerExecucao } from './paginas/Entregas';
 import { Historico } from './paginas/Historico';
 import { Inicio } from './paginas/Inicio';
 import { NovoProjeto, Projetos, VerProjeto } from './paginas/Projetos';
@@ -16,10 +18,11 @@ import { alvoDoAgente, ir, lerRota, useEndereco, type Rota } from './rotas';
 
 export type T = React.RefObject<HTMLHeadingElement | null>;
 const Svg = ({ s, className }: { s: string; className?: string }) => <span className={className} aria-hidden="true" dangerouslySetInnerHTML={{ __html: s }} />;
-const ABAS: [string, string, Rota['p'][]][] = [['', 'Escritório', ['inicio', 'setor', 'historico']], ['agentes', 'Agentes', ['agentes', 'agente']], ['tarefas', 'Tarefas', ['tarefas', 'tarefa', 'nova-tarefa']], ['projetos', 'Projetos', ['projetos', 'projeto', 'novo-projeto']], ['aprovacoes', 'Aprovações', ['aprovacoes']]];
+const ABAS: [string, string, Rota['p'][]][] = [['', 'Escritório', ['inicio', 'setor', 'historico', 'conversas', 'conversa', 'entregas', 'entrega', 'leads', 'lead', 'novo-lead']], ['agentes', 'Agentes', ['agentes', 'agente']], ['tarefas', 'Tarefas', ['tarefas', 'tarefa', 'nova-tarefa']], ['projetos', 'Projetos', ['projetos', 'projeto', 'novo-projeto']], ['aprovacoes', 'Aprovações', ['aprovacoes']]];
 
 function alvoDa(r: Rota, o: Operacao): Alvo {
   if (r.p === 'setor') return { sala: r.id, pessoa: null }; if (r.p === 'agente') return alvoDoAgente(r.id);
+  if (r.p === 'conversa' || r.p === 'leads' || r.p === 'novo-lead') return alvoDoAgente(r.id); if (r.p === 'lead') { const l = o.leads.find((x) => x.id === r.id); return l ? alvoDoAgente(l.agente) : { sala: null, pessoa: null }; }
   const a = r.p === 'tarefa' ? o.tarefas.find((t) => t.id === r.id)?.agente : null; return a ? alvoDoAgente(a) : { sala: null, pessoa: null };
 }
 function Pagina({ r, o, titulo }: { r: Rota; o: Operacao; titulo: T }) {
@@ -28,6 +31,9 @@ function Pagina({ r, o, titulo }: { r: Rota; o: Operacao; titulo: T }) {
     case 'inicio': return <Inicio {...c} />; case 'agentes': return <Agentes {...c} />; case 'setor': return <VerSetor {...c} id={r.id} />; case 'agente': return <VerAgente {...c} id={r.id} />;
     case 'tarefas': return <Tarefas {...c} />; case 'nova-tarefa': return <NovaTarefa {...c} />; case 'projetos': return <Projetos {...c} />; case 'novo-projeto': return <NovoProjeto titulo={titulo} />;
     case 'aprovacoes': return <Aprovacoes {...c} />; case 'historico': return <Historico {...c} />;
+    case 'conversas': return <Conversas {...c} />; case 'conversa': return <Conversa {...c} id={r.id} />; case 'leads': return <Leads {...c} id={r.id} />; case 'novo-lead': return <NovoLead {...c} id={r.id} />; case 'entregas': return <Entregas {...c} />;
+    case 'lead': { const l = o.leads.find((x) => x.id === r.id); if (l) return <VerLead {...c} l={l} />; break; }
+    case 'entrega': { const e = o.entregas.find((x) => x.id === r.id), x = o.execucoes.find((y) => y.id === r.id); if (e) return <VerEntrega {...c} e={e} />; if (x) return <VerExecucao {...c} e={x} />; break; }
     case 'tarefa': { const t = o.tarefas.find((x) => x.id === r.id); if (t) return <VerTarefa {...c} t={t} />; break; }
     case 'projeto': { const p = o.projetos.find((x) => x.id === r.id); if (p) return <VerProjeto {...c} p={p} />; break; }
   }

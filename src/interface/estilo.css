@@ -69,3 +69,13 @@ fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}
 @media(max-width:385px){nav{padding-inline:4px!important}nav button{font-size:13px;padding:0 4px}}
 @media(max-width:340px){nav button{font-size:12px;padding:0 3px}.filtros{gap:14px}.filtros button{font-size:14px;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.numeros.menor{margin:0 0 20px}.numeros.menor strong{font-size:26px}
+.umalinha{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nota.curta{margin:4px 0 0}.falta{color:var(--apagado);font-weight:400}.acoes.topo{margin-top:22px}
+.links{display:grid;gap:4px;margin:4px 0 12px}.links li{overflow-wrap:anywhere}.elo{color:inherit}a.elo{display:inline-block;padding:5px 0}
+.conversa{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:10px}
+.balao{background:var(--elevado);border-radius:16px 16px 16px 4px;padding:10px 14px;width:fit-content;max-width:88%}.balao.meu{background:var(--branco);color:var(--preto);border-radius:16px 16px 4px 16px;margin-left:auto}.balao.meu small{color:#555}.balao p{white-space:pre-wrap;overflow-wrap:anywhere}
+.marco{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:9px 14px;border:1px solid var(--linha);border-radius:16px}.marco b{overflow-wrap:anywhere}
+.cidade{display:grid;grid-template-columns:1fr 92px;gap:12px}.busca{margin-top:14px}
+.abordagem{border:1px solid var(--linha);border-radius:16px;padding:16px;margin:12px 0;display:grid;gap:8px}.abordagem .decisao{margin:6px 0 0}.abordagem b{overflow-wrap:anywhere}.abordagem .formulario,.abordagem .acoes{margin:4px 0 0}.resposta{border-left:2px solid var(--branco);padding-left:12px}
+.entregas .campo{margin-top:8px}fieldset.uma{grid-template-columns:1fr}fieldset label{overflow-wrap:anywhere}
+details{margin-top:18px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:4px}.topicos{list-style:disc;padding-left:20px}

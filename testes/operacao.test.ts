@@ -19,9 +19,9 @@ const faz = (c: Comando, q: Ator = VOCE) => id(a.executar(c, q)), nega = (c: Com
 const tarefa = (i: string) => a.ler().tarefas.find((t) => t.id === i)!, aprov = (i: string) => a.ler().aprovacoes.filter((p) => p.tarefa === i);
 
 describe('equipe', () => {
-  it('tem os dez agentes oficiais, com id único e setor existente', () => {
-    expect(AGENTES.map((x) => x.nome).sort()).toEqual(['BACKEND', 'COPYWRITER', 'CREATIVE', 'FRONTEND', 'MANAGER', 'OPS', 'QA', 'RESEARCH', 'SEO', 'STRATEGIST']);
-    expect(new Set(AGENTES.map((x) => x.id)).size).toBe(10); expect(AGENTES.every((x) => SETORES.some((s) => s.id === x.setor))).toBe(true);
+  it('tem os doze agentes oficiais, com id único e setor existente', () => {
+    expect(AGENTES.map((x) => x.nome).sort()).toEqual(['BACKEND', 'COPYWRITER', 'CREATIVE', 'FRONTEND', 'MANAGER', 'OPS', 'QA', 'RESEARCH', 'SEO', 'STRATEGIST', 'VYRA PROSPECT', 'VYRA STUDIO PROSPECT']);
+    expect(new Set(AGENTES.map((x) => x.id)).size).toBe(12); expect(AGENTES.every((x) => SETORES.some((s) => s.id === x.setor))).toBe(true);
   });
   it('na fase 1 ninguém está conectado, disponível ou trabalhando', () => {
     expect(CONEXOES.size).toBe(0); expect(INTEGRACOES.size).toBe(0); expect(resumo(a.ler()).trabalhando).toBe(0);

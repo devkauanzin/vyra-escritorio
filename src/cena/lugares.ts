@@ -4,9 +4,9 @@ import type { Modelo } from './carregar';
 /** Quem senta em cada lugar do modelo 3D. O modelo não muda quando a equipe muda. */
 const PESSOAS: Record<string, AgenteId> = {
   'gerente-geral': 'manager', 'pro-contato': 'research', 'pro-propostas': 'strategist', 'mkt-motion': 'creative', 'mkt-video': 'copywriter', 'mkt-conteudo': 'seo',
-  'dev-sites': 'frontend', 'dev-landing': 'backend', 'bar-contato': 'qa', 'bar-demonstracao': 'ops',
+  'dev-sites': 'frontend', 'dev-landing': 'backend', 'bar-contato': 'qa', 'bar-demonstracao': 'ops', 'com-vyra': 'vyra-prospect', 'com-studio': 'vyra-studio-prospect',
 };
-const AREAS: Record<string, SetorId> = { diretoria: 'direcao', prospeccao: 'estrategia', marketing: 'criacao', desenvolvimento: 'engenharia', barber: 'operacoes' };
+const AREAS: Record<string, SetorId> = { diretoria: 'direcao', prospeccao: 'estrategia', marketing: 'criacao', desenvolvimento: 'engenharia', barber: 'operacoes', comercial: 'comercial', 'comercial-studio': 'comercial-studio' };
 
 /** Troca os nomes do modelo pelos da equipe. Lugar sem agente fica vazio. */
 export function arrumar(m: Modelo) {

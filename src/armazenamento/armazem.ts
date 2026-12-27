@@ -2,7 +2,7 @@ import { VOCE, type Ator } from '../dominio/acesso';
 import { aplicar, ErroOperacao, operacaoVazia, type Comando, type Operacao } from '../dominio/operacao';
 import { validar } from './validar';
 
-export const CHAVE = 'vyra:operacao:v1'; const PEDIDOS_ANTIGOS = 'vyra:pedidos:v1';
+export const CHAVE = 'vyra:operacao:v2'; export const CHAVE_V1 = 'vyra:operacao:v1'; const PEDIDOS_ANTIGOS = 'vyra:pedidos:v1';
 export type Resultado = { ok: true; id: string } | { ok: false; erro: string };
 export type Aviso = 'nao-guarda' | 'dados-invalidos' | null;
 type Disco = Pick<Storage, 'getItem' | 'setItem'>;
@@ -18,7 +18,7 @@ export class Armazem {
 
   constructor(private disco: Disco | null, private agora = Date.now) {
     this.op = operacaoVazia(agora()); const t = this.leDisco();
-    if (t === null) this.trazerPedidosAntigos(); else this.abrir(t);
+    if (t !== null) this.abrir(t); else if (!this.trazerVersao1()) this.trazerPedidosAntigos();
   }
   ler = () => this.op;
   assinar = (f: () => void) => { this.ouvintes.add(f); return () => { this.ouvintes.delete(f); }; };
@@ -52,6 +52,11 @@ export class Armazem {
     this.bruto = t; if (x) { this.op = x; return; }
     // não descarta o que não entendeu: separa uma cópia antes de recomeçar
     try { this.disco?.setItem(`${CHAVE}:ilegivel:${this.agora()}`, t); } catch { /* sem espaço */ } this.aviso = 'dados-invalidos';
+  }
+  /** Converte os dados da Fase 1. A chave antiga fica intacta, para uma volta de versão não perder nada. */
+  private trazerVersao1() {
+    let t: string | null = null; try { t = this.disco?.getItem(CHAVE_V1) ?? null; } catch { /* sem acesso */ } if (t === null) return false;
+    this.abrir(t); if (!this.aviso) this.grava(); return true;
   }
   /** Pedidos feitos na versão anterior viram solicitações para o MANAGER. A chave antiga não é apagada. */
   private trazerPedidosAntigos() {

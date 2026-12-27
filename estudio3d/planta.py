@@ -100,8 +100,8 @@ def planta_vaso(L,x,y,s,h=1.3,mat='branco',tipo='larga',r=.24):
                 for l in(1,-1): pl.folha(L,'folha',p,(d[0]/n*.7-l*d[1]*.9,d[1]/n*.7+l*d[0]*.9,.15),.27*math.sin(math.pi*(t*.8+.15)),.034,2,.7,.1)
 DIV=2.95
 JAN=[]
-ZONAS={'desenvolvimento':(-8.8,-.75,-.75,3.3),'marketing':(-4.45,-4.35,-.75,-1.3),'prospeccao':(-8.8,-4.35,-4.75,-1.3),'barber':(-8.8,-7.3,-.75,-4.5),'diretoria':(1.05,2.35,8.8,7.2)}
-ROTAS={'desenvolvimento':[(1.75,1.9),(.1,1.9),(.1,-1.0),(-2.1,-1.0)],'marketing':[(1.75,1.9),(.2,1.9),(.2,-2.9),(-.6,-2.9)],'prospeccao':[(1.75,1.9),(.0,1.9),(.0,-1.12),(-7.3,-1.12)],'barber':[(1.75,1.9),(.3,1.9),(.3,-4.6),(-3.6,-4.6)]}
+ZONAS={'desenvolvimento':(-8.8,-.75,-3.1,3.3),'comercial':(-3.0,1.0,-.65,3.3),'comercial-studio':(-3.0,-.75,-.65,1.0),'marketing':(-4.45,-4.35,-.75,-1.3),'prospeccao':(-8.8,-4.35,-4.75,-1.3),'barber':(-8.8,-7.3,-.75,-4.5),'diretoria':(1.05,2.35,8.8,7.2)}
+ROTAS={'comercial':[(1.75,1.9),(-.7,1.9)],'comercial-studio':[(1.75,1.9),(.1,1.9),(.1,.1),(-.7,.1)],'desenvolvimento':[(1.75,1.9),(.1,1.9),(.1,-1.0),(-2.1,-1.0)],'marketing':[(1.75,1.9),(.2,1.9),(.2,-2.9),(-.6,-2.9)],'prospeccao':[(1.75,1.9),(.0,1.9),(.0,-1.12),(-7.3,-1.12)],'barber':[(1.75,1.9),(.3,1.9),(.3,-4.6),(-3.6,-4.6)]}
 def bancada(L,pref,x,y,n,ocup,vira=0,plantas=True):
     """Mesa dupla no eixo X. Lugares do fundo olham para -Y; os da frente, para +Y. ocup: lugares com pessoa."""
     q=random.Random(pref); k=0
@@ -192,7 +192,7 @@ def monta():
     for x in(3.5,5.0,6.5): pendente(L,x,4.75,2.0,3.05,.23,'preto_fosco')
     planta_vaso(L,1.55,6.75,102,1.35,'branco','larga'); planta_vaso(L,8.35,6.75,103,1.35,'branco','palmeira'); planta_vaso(L,8.35,1.85,104,1.25,'branco','palmeira')
     # ---- mesas abertas ----
-    bancada(L,'dev',-5.55,1.0,2,{(0,0),(0,1)}); bancada(L,'devx',-1.85,1.0,1,{(0,0)}); jardineira(L,-3.35,1.0,.42,1.75,.95,12,5,tipos=('folha','capim','folha'))
+    bancada(L,'dev',-5.55,1.0,2,{(0,0),(0,1)}); bancada(L,'devx',-1.85,1.0,1,{(0,0),(1,0)}); jardineira(L,-3.35,1.0,.42,1.75,.95,12,5,tipos=('folha','capim','folha'))
     bancada(L,'mkt',-2.55,-2.85,2,{(0,0),(0,1),(1,0)})
     bancada(L,'pro',-7.45,-2.85,1,{(0,0)}); jardineira(L,-6.1,-2.85,.42,1.75,.95,24,5,tipos=('folha','capim','folha'))
     bancada(L,'bar',-6.0,-6.0,1,{(0,0)}); bancada(L,'barx',-2.35,-6.0,1,{(0,0)})
@@ -240,7 +240,7 @@ def monta():
 PESSOAS=[
  dict(id='gerente-geral',sala='diretoria',pos=(5.0, 5.73, 0),pose='sentado',corpo=dict(sexo='male',etnia={'african':.55,'caucasian':.45},velho=.25,altura=1.80),pele='#80543a',cabelo='#1a1512',cabelo_estilo='curto',barba=True,blusa='#f2f1ee',casaco='#141416',calca='#18181a',sapato='#0c0c0c'),
  dict(id='dev-sites',sala='desenvolvimento',pos=(-6.43, 1.93, 0),pose='sentado',corpo=dict(sexo='male',etnia={'caucasian':.8,'asian':.2},altura=1.77),pele='#cfa183',cabelo='#2b1c13',cabelo_estilo='medio',blusa='#2a2b2e',calca='#4a4d52',sapato='#e9e9e7'),
- dict(id='dev-sistemas',sala='desenvolvimento',pos=(-1.85, 1.93, 0),pose='sentado',corpo=dict(sexo='female',etnia={'asian':.6,'caucasian':.4},altura=1.64),pele='#d2a886',cabelo='#17110e',cabelo_estilo='longo',blusa='#e7e5e0',calca='#26272a',sapato='#1a1a1a'),
+ dict(id='com-vyra',sala='comercial',pos=(-1.85, 1.93, 0),pose='sentado',corpo=dict(sexo='female',etnia={'asian':.6,'caucasian':.4},altura=1.64),pele='#d2a886',cabelo='#17110e',cabelo_estilo='longo',blusa='#e7e5e0',calca='#26272a',sapato='#1a1a1a'),
  dict(id='mkt-motion',sala='marketing',pos=(-3.43, -1.92, 0),pose='sentado',corpo=dict(sexo='female',etnia={'african':.9,'caucasian':.1},altura=1.69),pele='#5d3c2a',cabelo='#120d0b',cabelo_estilo='crespo',blusa='#efeeea',calca='#1e1f22',sapato='#efefed',manga='dobrada'),
  dict(id='mkt-conteudo',sala='marketing',pos=(-1.67, -1.92, 0),pose='sentado',corpo=dict(sexo='male',etnia={'caucasian':.6,'african':.4},altura=1.76),pele='#a9765a',cabelo='#1d1512',cabelo_estilo='crespo',blusa='#1a1a1c',manga='curta',calca='#bdb7ab',sapato='#f0f0ee'),
  dict(id='pro-contato',sala='prospeccao',pos=(-7.45, -1.92, 0),pose='sentado',fone=True,corpo=dict(sexo='female',etnia={'caucasian':.9,'african':.1},altura=1.67),pele='#d6aa8c',cabelo='#4a2f1e',cabelo_estilo='coque',blusa='#1b1b1d',calca='#8d8a84',sapato='#141414'),
@@ -249,4 +249,5 @@ PESSOAS=[
  dict(id='bar-contato',sala='barber',pos=(-6.0, -5.07, 0),pose='sentado',fone=True,corpo=dict(sexo='male',etnia={'caucasian':.7,'asian':.3},altura=1.75),pele='#c99a7b',cabelo='#33221a',cabelo_estilo='medio',barba=True,blusa='#8f8d88',calca='#1d1e20',sapato='#eeeeec'),
  dict(id='dev-landing',sala='desenvolvimento',pos=(-4.67,1.93,0),pose='sentado',corpo=dict(sexo='female',etnia={'caucasian':.7,'african':.3},altura=1.68),pele='#b98465',cabelo='#3a2418',cabelo_estilo='coque',blusa='#b9b6af',manga='dobrada',calca='#222326',sapato='#efefed'),
  dict(id='mkt-video',sala='marketing',pos=(-3.43,-3.78,180),pose='sentado',corpo=dict(sexo='male',etnia={'asian':.8,'caucasian':.2},altura=1.73),pele='#cfa27f',cabelo='#14100e',cabelo_estilo='medio',blusa='#f0efeb',calca='#3b3d41',sapato='#1a1a1a'),
+ dict(id='com-studio',sala='comercial-studio',pos=(-1.85, .07, 180),pose='sentado',fone=True,corpo=dict(sexo='male',etnia={'african':.6,'caucasian':.4},altura=1.78),pele='#7d5239',cabelo='#15100d',cabelo_estilo='curto',barba=True,blusa='#c9c6bf',manga='dobrada',calca='#232427',sapato='#ecece9'),
 ]

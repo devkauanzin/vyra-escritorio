@@ -2,8 +2,10 @@ import type { Armazem, Resultado } from '../armazenamento/armazem';
 import { SISTEMA } from '../dominio/acesso';
 import { agente, AGENTES, ehAgente, type AgenteId, type StatusAgente } from '../dominio/agentes';
 import { ehAcao } from '../dominio/aprovacoes';
+import { COMERCIAIS, ehComercial, indicadores } from '../dominio/comercial';
+import type { Operacao } from '../dominio/operacao';
 import { PRIORIDADES, type Prioridade } from '../dominio/tarefas';
-import type { Conexoes, ItemPlano, PedidoIA } from './ia';
+import type { Carteira, Conexoes, ItemPlano, PedidoIA } from './ia';
 
 const MAX_TAREFAS = 20;
 /** A resposta de um modelo é dado não confiável: só passa o que o sistema conhece. */
@@ -14,6 +16,9 @@ export function conferirPlano(x: unknown): ItemPlano[] {
     return { titulo: t.titulo, descricao: t.descricao, agente: t.agente, prioridade: t.prioridade as Prioridade, acao: t.acao };
   });
 }
+
+/** Cada agente comercial vê só o que é dele. O MANAGER vê os dois, sem misturar. */
+export const carteiras = (o: Operacao, id: AgenteId): Carteira[] => COMERCIAIS.filter((c) => id === 'manager' || c === id).map((c) => ({ agente: c, indicadores: indicadores(o.leads, c), leads: o.leads.filter((l) => l.agente === c), conversa: o.mensagens.filter((m) => m.agente === c), entregas: o.entregas.filter((e) => e.agente === c) }));
 
 /** Leva tarefas aos agentes conectados e grava o que aconteceu. Não contém inteligência nem respostas prontas. */
 export class Orquestrador {
@@ -27,13 +32,14 @@ export class Orquestrador {
     const inicio = this.a.executar({ tipo: 'moverTarefa', tarefa: t.id, para: 'andamento' }, SISTEMA); if (!inicio.ok) return inicio;
     this.status(id, 'WORKING', t.id);
     try {
-      const pedido: PedidoIA = { agente: agente(id), tarefa: t, projeto: o.projetos.find((p) => p.id === t.projeto) ?? null, entregasAnteriores: o.tarefas.filter((y) => y.origem === t.id).flatMap((y) => y.entregas) }, ator = { tipo: 'agente', id } as const;
+      const pedido: PedidoIA = { agente: agente(id), tarefa: t, projeto: o.projetos.find((p) => p.id === t.projeto) ?? null, entregasAnteriores: o.tarefas.filter((y) => y.origem === t.id).flatMap((y) => [...y.entregas, ...o.entregas.filter((e) => e.tarefa === y.id).map((e) => ({ titulo: e.missao, conteudo: e.informacoes }))]), comercial: carteiras(o, id) }, ator = { tipo: 'agente', id } as const;
       if (id === 'manager' && ia.planejar) {
         for (const i of conferirPlano(await ia.planejar(pedido, AGENTES, sinal))) this.certo(this.a.executar({ tipo: 'criarTarefa', ...i, projeto: t.projeto, origem: t.id }, ator));
       } else {
         const r = await ia.executar(pedido, sinal);
         if (r.tipo === 'aprovacao') { const p = this.certo(this.a.executar({ tipo: 'pedirAprovacao', tarefa: t.id, acao: r.acao, titulo: r.titulo, detalhe: r.detalhe, dados: r.dados }, ator)); this.status(id, 'WAITING_APPROVAL', t.id); return { ok: true, id: p }; }
-        this.certo(this.a.executar({ tipo: 'registrarEntrega', tarefa: t.id, titulo: r.titulo, conteudo: r.conteudo }, ator));
+        if (ehComercial(id)) this.certo(this.a.executar({ tipo: 'entregarMissao', tarefa: t.id, formato: 'resultado', informacoes: r.conteudo, observacoes: '', pendencias: '', anexos: [] }, ator));
+        else this.certo(this.a.executar({ tipo: 'registrarEntrega', tarefa: t.id, titulo: r.titulo, conteudo: r.conteudo }, ator));
       }
       this.certo(this.a.executar({ tipo: 'moverTarefa', tarefa: t.id, para: 'concluida' }, ator)); this.status(id, 'COMPLETED', t.id); return { ok: true, id: t.id };
     } catch (e) {

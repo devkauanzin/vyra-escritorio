@@ -1,15 +1,18 @@
 import { useSyncExternalStore } from 'react';
+import { ehComercial, type ComercialId } from '../dominio/comercial';
 import { agente, ehAgente, SETORES, type AgenteId, type SetorId } from '../dominio/agentes';
 
 export type Rota =
-  | { p: 'inicio' | 'agentes' | 'tarefas' | 'projetos' | 'aprovacoes' | 'historico' | 'nova-tarefa' | 'novo-projeto' }
-  | { p: 'setor'; id: SetorId } | { p: 'agente'; id: AgenteId } | { p: 'tarefa' | 'projeto' | 'aprovacao'; id: string };
-const SIMPLES = ['agentes', 'tarefas', 'projetos', 'aprovacoes', 'historico', 'nova-tarefa', 'novo-projeto'] as const;
+  | { p: 'inicio' | 'agentes' | 'tarefas' | 'projetos' | 'aprovacoes' | 'historico' | 'nova-tarefa' | 'novo-projeto' | 'conversas' | 'entregas' }
+  | { p: 'conversa' | 'leads' | 'novo-lead'; id: ComercialId }
+  | { p: 'setor'; id: SetorId } | { p: 'agente'; id: AgenteId } | { p: 'tarefa' | 'projeto' | 'lead' | 'entrega'; id: string };
+const SIMPLES = ['agentes', 'tarefas', 'projetos', 'aprovacoes', 'historico', 'nova-tarefa', 'novo-projeto', 'conversas', 'entregas'] as const;
 
 export function lerRota(h: string): Rota {
   const s = SIMPLES.find((x) => x === h); if (s) return { p: s }; if (ehAgente(h)) return { p: 'agente', id: h };
   const e = SETORES.find((x) => x.id === h); if (e) return { p: 'setor', id: e.id };
-  const m = /^(tarefa|projeto|aprovacao)-([a-z0-9]+)$/.exec(h); return m ? { p: m[1] as 'tarefa', id: m[2] } : { p: 'inicio' };
+  const k = /^(conversa|leads|novo-lead)-(.+)$/.exec(h); if (k && ehComercial(k[2])) return { p: k[1] as 'conversa', id: k[2] };
+  const m = /^(tarefa|projeto|lead|entrega)-([a-z0-9]+)$/.exec(h); return m ? { p: m[1] as 'tarefa', id: m[2] } : { p: 'inicio' };
 }
 const atual = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
 const ouvintes = new Set<() => void>(), avisa = () => ouvintes.forEach((f) => f());

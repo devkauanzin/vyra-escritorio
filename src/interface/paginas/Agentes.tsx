@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { solicitacao } from '../../armazenamento/armazem';
 import { agente, AGENTES, agentesDo, disponibilidade, DISPONIBILIDADE, setor, STATUS_AGENTE, type AgenteId, type SetorId } from '../../dominio/agentes';
+import { ehComercial } from '../../dominio/comercial';
 import type { Operacao } from '../../dominio/operacao';
 import { encerrada, porPrioridade } from '../../dominio/tarefas';
 import { Erro, ListaTarefas, Registros, Sinal, textoGestual, Vazio, Voltar } from '../comum';
 import { armazem, conectado, gestual } from '../dados';
 import { ir } from '../rotas';
+import { Coordenacao, PerfilComercial } from './Comercial';
 import { semear } from './Tarefas';
 import type { T } from '../App';
 
@@ -25,7 +27,7 @@ export function VerAgente({ o, id, titulo }: { o: Operacao; id: AgenteId; titulo
     <>
       <Voltar para={a.setor} texto={setor(a.setor).nome} />
       <h1 ref={titulo} tabIndex={-1}>{a.nome}</h1><p className="descricao">{a.especialidade}. {a.descricao}</p>
-      {id === 'manager' && <Solicitar />}
+      {id === 'manager' && <><Solicitar /><Coordenacao o={o} /></>}{ehComercial(id) && <PerfilComercial o={o} id={id} />}
       <dl className="ficha">
         <div><dt>IA</dt><dd>{liga ? 'Conectada' : 'Não conectada'}</dd></div>
         <div><dt>Status</dt><dd><Sinal e={gestual(o, id)} />{STATUS_AGENTE[s.status]}</dd></div>
@@ -34,7 +36,7 @@ export function VerAgente({ o, id, titulo }: { o: Operacao; id: AgenteId; titulo
         {atual && <div><dt>Agora</dt><dd>{atual.titulo}</dd></div>}{s.erro && <div><dt>Erro</dt><dd>{s.erro}</dd></div>}
       </dl>
       <h2>Tarefas</h2>{abertas.length ? <ListaTarefas tarefas={abertas} semAgente /> : <Vazio>Nenhuma tarefa aberta.</Vazio>}
-      {id !== 'manager' && <button className="botao vazado largo" onClick={() => { semear({ agente: id }); ir('nova-tarefa'); }}>Nova tarefa para {a.nome}</button>}
+      {id !== 'manager' && !ehComercial(id) && <button className="botao vazado largo" onClick={() => { semear({ agente: id }); ir('nova-tarefa'); }}>Nova tarefa para {a.nome}</button>}
       {feitas.length > 0 && <><h2>Encerradas</h2><ListaTarefas tarefas={feitas} semAgente /></>}
       <h2>Histórico</h2><Registros itens={o.registros.filter((r) => r.agente === id || (r.ator.tipo === 'agente' && r.ator.id === id))} />
     </>

@@ -2,14 +2,20 @@ import { AGENTES, agente, ehAgente, STATUS_AGENTE, type AgenteId, type SituacaoA
 import { ACOES, ehAcao, type AcaoSensivel, type Aprovacao } from './aprovacoes';
 import { pode, type Ator } from './acesso';
 import type { Registro } from './auditoria';
+import { ehComercial, type Consolidacao, type EntregaMissao, type Lead, type Mensagem } from './comercial';
+import { aplicarComercial, type ComandoComercial } from './operacao-comercial';
+import { curto, ErroOperacao, exige, longo } from './regras';
+import type { Execucao } from './rotina';
 import { STATUS_PROJETO, type Projeto, type StatusProjeto } from './projetos';
 import { encerrada, PRIORIDADES, PROXIMOS, STATUS_TAREFA, type Prioridade, type StatusTarefa, type Tarefa } from './tarefas';
 
-export interface Operacao { versao: 1; tarefas: Tarefa[]; projetos: Projeto[]; aprovacoes: Aprovacao[]; registros: Registro[]; agentes: Record<AgenteId, SituacaoAgente> }
+/** Versão 2: leads, conversas e caixa de entregas. A versão 1 é convertida sem perder nada. */
+export interface Operacao { versao: 2; leads: Lead[]; mensagens: Mensagem[]; entregas: EntregaMissao[]; consolidacoes: Consolidacao[]; execucoes: Execucao[]; tarefas: Tarefa[]; projetos: Projeto[]; aprovacoes: Aprovacao[]; registros: Registro[]; agentes: Record<AgenteId, SituacaoAgente> }
 
 export interface DadosTarefa { titulo: string; descricao: string; agente: AgenteId | null; projeto: string | null; prioridade: Prioridade }
 export interface DadosProjeto { nome: string; cliente: string; descricao: string; briefing: string; status: StatusProjeto; equipe: AgenteId[] }
 export type Comando =
+  | ComandoComercial
   | ({ tipo: 'criarTarefa'; acao: AcaoSensivel | null; origem?: string | null } & DadosTarefa)
   | ({ tipo: 'editarTarefa'; tarefa: string } & DadosTarefa)
   | { tipo: 'moverTarefa'; tarefa: string; para: StatusTarefa; motivo?: string }
@@ -22,15 +28,10 @@ export type Comando =
   | { tipo: 'statusAgente'; agente: AgenteId; status: StatusAgente; tarefa: string | null; erro?: string };
 
 export interface Contexto { agora: number; novoId(): string }
-/** Regra de negócio não atendida. A mensagem é escrita para a pessoa ler. */
-export class ErroOperacao extends Error {}
-function exige(c: unknown, m: string): asserts c { if (!c) throw new ErroOperacao(m); }
-const LIMITE = { curto: 140, longo: 20000 };
-const curto = (t: string, campo: string) => { const x = t.trim(); exige(x, `Preencha: ${campo}.`); exige(x.length <= LIMITE.curto, `${campo}: use até ${LIMITE.curto} caracteres.`); return x; };
-const longo = (t: string, campo: string) => { const x = t.trim(); exige(x.length <= LIMITE.longo, `${campo}: texto longo demais.`); return x; };
+export { ErroOperacao };
 
 export const operacaoVazia = (agora: number): Operacao => ({
-  versao: 1, tarefas: [], projetos: [], aprovacoes: [], registros: [],
+  versao: 2, leads: [], mensagens: [], entregas: [], consolidacoes: [], execucoes: [], tarefas: [], projetos: [], aprovacoes: [], registros: [],
   agentes: Object.fromEntries(AGENTES.map((a) => [a.id, { status: 'IDLE', desde: agora, tarefa: null }])) as unknown as Operacao['agentes'],
 });
 
@@ -48,9 +49,9 @@ export function aplicar(o: Operacao, c: Comando, ator: Ator, x: Contexto): { ope
   const poeTarefa = (t: Tarefa) => { n.tarefas = n.tarefas.map((y) => (y.id === t.id ? { ...t, mudouEm: x.agora } : y)); };
   const poeAprovacao = (a: Aprovacao) => { n.aprovacoes = n.aprovacoes.map((y) => (y.id === a.id ? a : y)); };
   const refs = (t: Tarefa): Partial<Registro> => ({ tarefa: t.id, projeto: t.projeto ?? undefined, agente: t.agente ?? undefined });
-  const pedir = (t: Tarefa | null, acao: AcaoSensivel, titulo: string, detalhe: string, dados: Record<string, string>) => {
-    const a: Aprovacao = { id: x.novoId(), acao, titulo, detalhe, tarefa: t?.id ?? null, pedidaPor: ator, pedidaEm: x.agora, situacao: 'pendente', dados };
-    n.aprovacoes = [a, ...n.aprovacoes]; registra('aprovacao.pedida', `Aprovação pedida: ${titulo} (${ACOES[acao].toLowerCase()})`, { ...(t ? refs(t) : {}), aprovacao: a.id }); return a.id;
+  const pedir = (t: Tarefa | null, acao: AcaoSensivel, titulo: string, detalhe: string, dados: Record<string, string>, lead?: Lead) => {
+    const a: Aprovacao = { id: x.novoId(), acao, titulo, detalhe, tarefa: t?.id ?? null, pedidaPor: ator, pedidaEm: x.agora, situacao: 'pendente', dados, ...(lead ? { lead: lead.id } : {}) };
+    n.aprovacoes = [a, ...n.aprovacoes]; registra('aprovacao.pedida', `Aprovação pedida: ${titulo} (${ACOES[acao].toLowerCase()})`, { ...(t ? refs(t) : {}), ...(lead ? { agente: lead.agente, lead: lead.id } : {}), aprovacao: a.id }); return a.id;
   };
   /** O que foi aprovado vale só para aquele conteúdo: mudou ou reabriu, pede de novo. */
   const encerraAprovacoes = (t: Tarefa) => { for (const a of n.aprovacoes) if (a.tarefa === t.id && (a.situacao === 'pendente' || a.situacao === 'aprovada')) poeAprovacao({ ...a, situacao: 'cancelada' }); };
@@ -92,7 +93,7 @@ export function aplicar(o: Operacao, c: Comando, ator: Ator, x: Contexto): { ope
       return { operacao: n, id: t.id };
     }
     case 'registrarEntrega': {
-      const t = acharTarefa(c.tarefa); donoDa(t); exige(t.status !== 'cancelada', 'A tarefa está cancelada.');
+      const t = acharTarefa(c.tarefa); donoDa(t); exige(t.status !== 'cancelada', 'A tarefa está cancelada.'); exige(!ehComercial(t.agente), 'Missões comerciais são entregues pela Caixa de Entregas.');
       const e = { id: x.novoId(), titulo: curto(c.titulo, 'Título da entrega'), conteudo: longo(c.conteudo, 'Conteúdo'), em: x.agora, autor: ator };
       poeTarefa({ ...t, entregas: [e, ...t.entregas] }); registra('tarefa.entrega', `Entrega registrada: ${e.titulo}`, refs(t)); return { operacao: n, id: e.id };
     }
@@ -111,8 +112,8 @@ export function aplicar(o: Operacao, c: Comando, ator: Ator, x: Contexto): { ope
     case 'decidirAprovacao': {
       const a = acharAprovacao(c.aprovacao); exige(a.situacao === 'pendente', 'Esta aprovação já foi decidida.');
       poeAprovacao({ ...a, situacao: c.aprovar ? 'aprovada' : 'recusada', decisao: { por: ator, em: x.agora, nota: longo(c.nota, 'Observação') } });
-      const t = a.tarefa ? n.tarefas.find((y) => y.id === a.tarefa) : undefined; if (t?.status === 'aprovacao') poeTarefa({ ...t, status: c.aprovar ? 'pendente' : 'cancelada' });
-      registra(c.aprovar ? 'aprovacao.aprovada' : 'aprovacao.recusada', `${c.aprovar ? 'Aprovado' : 'Recusado'}: ${a.titulo}${c.nota.trim() ? `. ${c.nota.trim()}` : ''}`, { ...(t ? refs(t) : {}), aprovacao: a.id }); return { operacao: n, id: a.id };
+      const l = n.leads.find((y) => y.id === a.lead), t = a.tarefa ? n.tarefas.find((y) => y.id === a.tarefa) : undefined; if (t?.status === 'aprovacao') poeTarefa({ ...t, status: c.aprovar ? 'pendente' : 'cancelada' });
+      registra(c.aprovar ? 'aprovacao.aprovada' : 'aprovacao.recusada', `${c.aprovar ? 'Aprovado' : 'Recusado'}: ${a.titulo}${c.nota.trim() ? `. ${c.nota.trim()}` : ''}`, { ...(t ? refs(t) : {}), ...(l ? { agente: l.agente, lead: l.id } : {}), aprovacao: a.id }); return { operacao: n, id: a.id };
     }
     case 'usarAprovacao': {
       const a = acharAprovacao(c.aprovacao); exige(a.situacao === 'aprovada', 'A ação não tem uma aprovação válida.'); poeAprovacao({ ...a, situacao: 'usada' });
@@ -122,6 +123,7 @@ export function aplicar(o: Operacao, c: Comando, ator: Ator, x: Contexto): { ope
       exige(ehAgente(c.agente), 'Agente desconhecido.'); n.agentes = { ...n.agentes, [c.agente]: { status: c.status, desde: x.agora, tarefa: c.tarefa, ...(c.erro ? { erro: c.erro } : {}) } };
       registra('agente.status', `${agente(c.agente).nome}: ${STATUS_AGENTE[c.status].toLowerCase()}${c.erro ? `. ${c.erro}` : ''}`, { agente: c.agente, tarefa: c.tarefa ?? undefined }); return { operacao: n, id: c.agente };
     }
+    default: return { id: aplicarComercial(n, c, ator, x, { registra, acharTarefa, pedir: (acao, titulo, detalhe, dados, lead) => pedir(null, acao, titulo, detalhe, dados, lead) }), operacao: n };
   }
 }
 

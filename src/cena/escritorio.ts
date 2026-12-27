@@ -13,7 +13,10 @@ interface Vista { alvo: THREE.Vector3; dist: number; az: number; pol: number }
 
 const suave = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 /** Onde cada rótulo de setor flutua (x, z). */
-const ANCORAS: Record<string, [number, number]> = { engenharia: [-4.2, -1.4], criacao: [-1.6, 2.3], estrategia: [-7.6, 2.2], operacoes: [-3.6, 6.2], direcao: [5, -4.6] };
+/** x, z e, se preciso, altura: a etiqueta fica ao lado das pessoas, nunca em cima. */
+const ANCORAS: Record<string, [number, number, number?]> = { engenharia: [-5.1, -0.1, 0.8], comercial: [-0.6, -3.5], 'comercial-studio': [0.7, -2.1, 0.3], criacao: [-1.6, 2.3], estrategia: [-7.6, 2.2], operacoes: [-3.6, 6.2], direcao: [5, -4.6] };
+/** No celular as etiquetas são grandes para o desenho: estas saem de cima das mesas. */
+const ESTREITO: typeof ANCORAS = { engenharia: [-6.2, -1.6, 1.2], comercial: [-3.8, -8.2], 'comercial-studio': [1.25, -5.9, 0.3] };
 const GERAL = new THREE.Box3(new THREE.Vector3(-9.1, -0.3, -7.5), new THREE.Vector3(9.1, 2.9, 7.5));
 
 export class Escritorio {
@@ -150,7 +153,7 @@ export class Escritorio {
   private posicionar() {
     const v = new THREE.Vector3(), w = this.no.clientWidth, h = this.no.clientHeight, util = w - this.margens.dir, postos: { el: HTMLElement; x: number; y: number; l: number }[] = [];
     for (const [k, el] of this.rotulos) {
-      const [tipo, id] = k.split(':'); if (tipo === 'pessoa') { const p = this.pessoas.get(id); if (!p) continue; v.copy(p.cabeca); v.y += 0.17; } else { if (!ANCORAS[id]) continue; const a = ANCORAS[id]; v.set(a[0], util < 600 && id !== 'direcao' ? 0.75 : 1.75, a[1]); }
+      const [tipo, id] = k.split(':'); if (tipo === 'pessoa') { const p = this.pessoas.get(id); if (!p) continue; v.copy(p.cabeca); v.y += 0.17; } else { if (!ANCORAS[id]) continue; const a = (util < 600 && ESTREITO[id]) || ANCORAS[id]; v.set(a[0], a[2] ?? (util < 600 && id !== 'direcao' ? 0.75 : 1.75), a[1]); }
       v.project(this.cam); let l = this.larguras.get(el); if (!l) this.larguras.set(el, (l = el.offsetWidth || 90));
       postos.push({ el, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, l });
     }

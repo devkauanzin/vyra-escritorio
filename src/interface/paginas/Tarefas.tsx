@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { agente, type AgenteId } from '../../dominio/agentes';
 import { ACOES, type AcaoSensivel } from '../../dominio/aprovacoes';
+import { ehComercial } from '../../dominio/comercial';
 import type { DadosTarefa, Operacao } from '../../dominio/operacao';
 import { encerrada, porPrioridade, PRIORIDADES, PROXIMOS, STATUS_TAREFA, type Prioridade, type StatusTarefa, type Tarefa } from '../../dominio/tarefas';
 import { Campo, data, Erro, itensAgentes, ListaTarefas, nomeAtor, Opcoes, Registros, SinalTarefa, Vazio, Voltar } from '../comum';
 import { armazem } from '../dados';
 import { ir } from '../rotas';
 import { Decidir } from './Aprovacoes';
+import { EntregasDaMissao } from './Comercial';
 import type { T } from '../App';
 
 type Semente = Partial<Pick<Tarefa, 'agente' | 'projeto' | 'origem'>>; let semente: Semente = {};
@@ -73,6 +75,7 @@ export function VerTarefa({ o, t, titulo }: { o: Operacao; t: Tarefa; titulo: T 
         {!encerrada(t) && (confirma ? <button className="botao vazado" autoFocus onBlur={() => setConfirma(false)} onClick={() => mover('cancelada')}>Confirmar cancelamento</button> : <button className="botao vazado" onClick={() => setConfirma(true)}>{BOTAO.cancelada}</button>)}
       </div>
       {t.agente === 'manager' && <><h2>Tarefas desta solicitação</h2>{partes.length ? <ListaTarefas tarefas={partes} /> : <Vazio>Ainda não foi dividida.</Vazio>}{!encerrada(t) && <button className="botao vazado largo" onClick={() => { semear({ origem: t.id, projeto: t.projeto }); ir('nova-tarefa'); }}>Criar tarefa desta solicitação</button>}</>}
+      {ehComercial(t.agente) ? <EntregasDaMissao o={o} t={t} /> : <>
       <h2>Entregas</h2>
       {t.entregas.length ? <ul className="entregas">{t.entregas.map((e) => <li key={e.id}><b>{e.titulo}</b>{e.conteudo && <p>{e.conteudo}</p>}<small>{nomeAtor(e.autor)}, {data(e.em)}</small></li>)}</ul> : <Vazio>Nenhuma entrega registrada.</Vazio>}
       {t.status !== 'cancelada' && (entrega ? (
@@ -80,7 +83,7 @@ export function VerTarefa({ o, t, titulo }: { o: Operacao; t: Tarefa; titulo: T 
           <Campo nome="Nome da entrega">{(id) => <input id={id} autoFocus maxLength={140} value={entrega.titulo} onChange={(e) => setEntrega({ ...entrega, titulo: e.target.value })} />}</Campo>
           <Campo nome="Texto ou link">{(id) => <textarea id={id} rows={3} maxLength={20000} value={entrega.conteudo} onChange={(e) => setEntrega({ ...entrega, conteudo: e.target.value })} />}</Campo>
           {erro && <Erro>{erro}</Erro>}<div className="acoes"><button className="botao">Guardar entrega</button><button type="button" className="botao vazado" onClick={() => setEntrega(null)}>Cancelar</button></div>
-        </form>) : <button className="botao vazado largo" onClick={() => setEntrega({ titulo: '', conteudo: '' })}>Registrar entrega</button>)}
+        </form>) : <button className="botao vazado largo" onClick={() => setEntrega({ titulo: '', conteudo: '' })}>Registrar entrega</button>)}</>}
       <h2>Histórico</h2><Registros itens={o.registros.filter((r) => r.tarefa === t.id)} />
     </>
   );
