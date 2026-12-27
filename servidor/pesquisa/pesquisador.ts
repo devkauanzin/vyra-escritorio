@@ -33,15 +33,15 @@ async function visitar(n: Negocio, rede: Rede, sinal: AbortSignal, ano: number):
 }
 
 /** Pesquisa real: mapa público, depois o site de cada negócio. Sem IA: as conclusões vêm de regras que dá para conferir. */
-export function criarPesquisador(rede: Rede, { agora = Date.now, pausa = 1000, arquivos = null as Arquivos | null } = {}): Pesquisador {
+export function criarPesquisador(rede: Rede, { agora = Date.now, pausa = 1000, arquivos = null as Arquivos | null, /** Passou disso, a consulta da cidade vira falha registrada e o que já foi achado é guardado. */ limite = 190_000 } = {}): Pesquisador {
   return { async pesquisar(id: ComercialId, m: Memoria, sinal: AbortSignal) {
-    const comecou = performance.now(), em = agora(), ano = new Date(em).getUTCFullYear(), paginas: Pagina[] = [], achados: Achado[] = [], recusados: string[] = [], locais: Local[] = [], vistos: string[] = [];
+    const comecou = performance.now(), ate = AbortSignal.any([sinal, AbortSignal.timeout(limite)]), em = agora(), ano = new Date(em).getUTCFullYear(), paginas: Pagina[] = [], achados: Achado[] = [], recusados: string[] = [], locais: Local[] = [], vistos: string[] = [];
     const jaVistos = new Set(m.execucoes.filter((e) => em - e.inicio < 90 * DIAS).flatMap((e) => e.vistos ?? [])), fontes = new Set(m.leads.flatMap((l) => l.fonte.split('\n'))), conhecidos = m.leads.filter((l) => !l.apagado); let visitas = 0, semSite = 0, semResposta = 0, respondeu = false;
     const curto = (n: Negocio) => n.url.replace('https://www.openstreetmap.org/', '').replace('https://minhareceita.org/', 'cnpj/'), usado = (n: Negocio) => jaVistos.has(curto(n)) || fontes.has(n.url) || !!repetido(conhecidos, n);
     for (const cidade of ordemDasCidades(id, m.execucoes, em).slice(0, CIDADES[id])) {
       if (achados.length >= META || visitas >= VISITAS || (locais.length && performance.now() - comecou > FOLEGO)) break; const nome = nomeDaCidade(cidade); if (locais.length) await new Promise((ok) => setTimeout(ok, pausa)); const lidos: ReturnType<typeof ler>[] = [], erros: string[] = [];
       // o studio soma o cadastro da Receita ao mapa; se uma das duas falhar, segue com a outra e registra a falha
-      await Promise.all([async () => ler(await rede.mapa(consulta(id, cidade), sinal), id, cidade), ...(id === 'vyra-studio-prospect' ? [() => barbeariasDoCadastro(cidade, rede, arquivos, usado, em, sinal)] : [])].map((f) => f().then((x) => lidos.push(x), (e) => { if (sinal.aborted) throw e; erros.push(e instanceof Error ? e.message : 'falha'); })));
+      await Promise.all([async () => ler(await rede.mapa(consulta(id, cidade), ate), id, cidade), ...(id === 'vyra-studio-prospect' ? [() => barbeariasDoCadastro(cidade, rede, arquivos, usado, em, ate)] : [])].map((f) => f().then((x) => lidos.push(x), (e) => { if (sinal.aborted) throw e; erros.push(ate.aborted ? 'a fonte demorou demais' : e instanceof Error ? e.message : 'falha'); })));
       const erro = erros.length ? { erro: erros.join('; ') } : {}; if (!lidos.length) { locais.push({ nome, novos: 0, restam: 0, ...erro }); semResposta++; if (semResposta >= 2 && !achados.length) break; continue; }
       respondeu = true; paginas.push(...lidos.map((l) => l.pagina));
       const comContato = (n: Negocio) => n.telefone || n.whatsapp || n.instagram || n.email || n.site, novos = lidos.flatMap((l) => l.negocios).filter((n) => comContato(n) && !usado(n));

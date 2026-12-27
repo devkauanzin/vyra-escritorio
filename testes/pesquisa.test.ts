@@ -71,6 +71,10 @@ describe('pesquisa do studio', () => {
     expect(await diz(com(async () => { throw new FalhaRede('dns', 'o endereço não existe'); }))).toBe(true); expect(await diz(com(async () => { throw new FalhaRede('erro', 'x'); }))).toBe(false);
     const nomes = (x: number | null) => naoExiste('a.com.br', S, (async () => { if (x === null) throw new Error(); return Response.json({ Status: x }); }) as typeof fetch); expect([await nomes(3), await nomes(0), await nomes(2), await nomes(null)]).toEqual([true, false, false, false]);
   });
+  it('cidade que demora demais vira falha registrada e não perde as outras', async () => {
+    const f = redeFalsa(); let n = 0; const r = await criarPesquisador({ ...f, mapa: (c, s) => (++n === 2 ? new Promise((_, nao) => s.addEventListener('abort', () => nao(s.reason))) : f.mapa(c, s)) }, { agora: () => OITO, pausa: 0, limite: 300 }).pesquisar('vyra-prospect', VAZIA, S);
+    expect(r.achados.length).toBeGreaterThan(0); expect(r.locais!.some((l) => l.erro === 'a fonte demorou demais')).toBe(true);
+  });
   it('guarda a lista do mês, não repete a consulta e tira quem já foi usado', async () => {
     const m = new Map<string, string>(), arquivos = { ler: async (n: string) => m.get(n) ?? null, gravar: async (n: string, t: string) => { m.set(n, t); } }, rede = redeFalsa(), p = (agora: number) => criarPesquisador(rede, { agora: () => agora, pausa: 0, arquivos }), pedidos = () => rede.consultas.filter((c) => c.includes('3106200')).length;
     const r = await p(OITO).pesquisar('vyra-studio-prospect', VAZIA, S); expect(m.get('cadastro-3106200')).toContain('Numero 51'); const antes = { leads: [], execucoes: [{ situacao: 'concluida', inicio: OITO, vistos: r.vistos, locais: r.locais!.map((l) => ({ ...l, restam: 1 })) } as unknown as Execucao] };
