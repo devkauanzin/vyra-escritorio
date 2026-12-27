@@ -20,5 +20,7 @@ export default defineConfig({
       },
     },
   ],
+  // a versão local usa os mesmos cabeçalhos de segurança da publicada
+  preview: { headers: Object.fromEntries(JSON.parse(readFileSync('vercel.json', 'utf8')).headers[0].headers.map((h: { key: string; value: string }) => [h.key, h.value])) },
   build: { chunkSizeWarningLimit: 900 },
 });

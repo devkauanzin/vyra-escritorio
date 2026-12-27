@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
-import type { Evento, Situacao } from '../dominio/tipos';
 import { baixar, geometria, geometriaMalha, geometriaQuadro, cor16, type Modelo } from './carregar';
 import { criarMateriais, foco } from './materiais';
-import { Pessoa } from './pessoas';
+import { arrumar } from './lugares';
+import { Pessoa, type Gestual } from './pessoas';
 import { Telas } from './telas';
 
 export interface Margens { esq: number; dir: number; topo: number; base: number }
@@ -12,8 +12,8 @@ interface Opcoes { aoTocar(a: Alvo): void; aoPassar(sala: string | null): void; 
 interface Vista { alvo: THREE.Vector3; dist: number; az: number; pol: number }
 
 const suave = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-/** Onde cada rótulo de departamento flutua (x, z). */
-const ANCORAS: Record<string, [number, number]> = { desenvolvimento: [-2.6, -1.4], marketing: [-1.6, 2.3], prospeccao: [-7.6, 2.2], barber: [-3.6, 6.2], diretoria: [5, -4.6] };
+/** Onde cada rótulo de setor flutua (x, z). */
+const ANCORAS: Record<string, [number, number]> = { engenharia: [-4.2, -1.4], criacao: [-1.6, 2.3], estrategia: [-7.6, 2.2], operacoes: [-3.6, 6.2], direcao: [5, -4.6] };
 const GERAL = new THREE.Box3(new THREE.Vector3(-9.1, -0.3, -7.5), new THREE.Vector3(9.1, 2.9, 7.5));
 
 export class Escritorio {
@@ -30,7 +30,7 @@ export class Escritorio {
   constructor(private no: HTMLElement, private op: Opcoes) {
     this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.r.toneMapping = THREE.AgXToneMapping; this.r.toneMappingExposure = 1.12; this.dpr = Math.min(devicePixelRatio, 2);
-    const c = this.r.domElement; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Escritório da VYRA em 3D. Os mesmos departamentos e pessoas estão na lista ao lado.'); no.append(c);
+    const c = this.r.domElement; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Escritório da VYRA em 3D. Os mesmos setores e agentes estão na lista do painel.'); no.append(c);
     this.ctl = new MapControls(this.cam, c); Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.12, minAzimuthAngle: 0.25, maxAzimuthAngle: 1.32, minPolarAngle: 0.45, maxPolarAngle: 1.2, minDistance: 11, maxDistance: 110, screenSpacePanning: false, zoomToCursor: true });
     this.ctl.addEventListener('start', () => { this.viagem = null; this.mexeu = true; });
     this.ouvirToques(c);
@@ -40,7 +40,7 @@ export class Escritorio {
 
   async carregar(progresso: (p: number) => void) {
     const celular = Math.min(screen.width, screen.height) < 700 || this.r.capabilities.maxTextureSize < 4096;
-    const { m, b } = await baixar(progresso, this.aborta.signal); this.modelo = m;
+    const { m, b } = await baixar(progresso, this.aborta.signal); this.modelo = m; arrumar(m);
     const mt = await criarMateriais(m, celular ? 'luz-m.webp' : 'luz.webp', Math.min(8, this.r.capabilities.getMaxAnisotropy()));
     if (this.aborta.signal.aborted) return;
     for (const d of m.malhas) {
@@ -105,11 +105,11 @@ export class Escritorio {
     this.contorno.geometry.dispose(); this.contorno.geometry = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2); this.contorno.position.y = 0.036;
   }
 
-  situacoes(s: Record<string, Situacao>) { for (const [id, x] of Object.entries(s)) { const p = this.pessoas.get(id); if (p) p.estado = x.estado; } }
-  /** Uma mensagem do gerente-geral percorre o piso até o departamento. */
-  evento(e: Evento) {
-    if (e.tipo !== 'mensagem' || !this.pronto || this.quieto.matches) return;
-    const sala = this.pessoas.get(e.para)?.dados.sala, rota = sala && this.modelo.rotas[sala]; if (!rota) return;
+  gestos(g: Record<string, Gestual>) { for (const [id, x] of Object.entries(g)) { const p = this.pessoas.get(id); if (p) p.estado = x; } }
+  /** Uma tarefa nova percorre o piso, da Direção até o setor do responsável. */
+  entregar(pessoa: string) {
+    if (!this.pronto || this.quieto.matches) return;
+    const sala = this.pessoas.get(pessoa)?.dados.sala, rota = sala && this.modelo.rotas[sala]; if (!rota) return;
     const P: number[] = [], S: number[] = [], I: number[] = []; let s = 0;
     for (let i = 0; i < rota.length - 1; i++) { const [ax, az] = rota[i], [bx, bz] = rota[i + 1], l = Math.hypot(bx - ax, bz - az), nx = (-(bz - az) / l) * 0.055, nz = ((bx - ax) / l) * 0.055, k = P.length / 3; P.push(ax + nx, 0.04, az + nz, ax - nx, 0.04, az - nz, bx + nx, 0.04, bz + nz, bx - nx, 0.04, bz - nz); S.push(s, s, s + l, s + l); s += l; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('s', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(I);
@@ -141,7 +141,7 @@ export class Escritorio {
       this.vista({ alvo: v.de.alvo.clone().lerp(v.para.alvo, k), dist: Math.exp(l(Math.log(v.de.dist), Math.log(v.para.dist), k)), az: l(v.de.az, v.para.az, k), pol: l(v.de.pol, v.para.pol, k) }); if (v.t === 1) this.viagem = null;
     } else { const a = this.ctl.target; a.set(THREE.MathUtils.clamp(a.x, -10, 10), 0.4, THREE.MathUtils.clamp(a.z, -9, 9)); this.ctl.update(); }
     this.forca += ((this.atual.sala ? 1 : 0) - this.forca) * (1 - Math.exp(-dt * 5)); foco.forca.value = this.forca;
-    if (!this.quieto.matches) { for (const p of this.pessoas.values()) p.animar(this.tempo, dt); if (agora - this.ultimaTela > 90) { this.ultimaTela = agora; this.telas.atualizar(this.tempo); } }
+    if (!this.quieto.matches) { for (const p of this.pessoas.values()) p.animar(this.tempo, dt); if (agora - this.ultimaTela > 90 && [...this.pessoas.values()].some((p) => p.estado === 'WORKING')) { this.ultimaTela = agora; this.telas.atualizar(this.tempo); } }
     this.pulsos = this.pulsos.filter((p) => { p.t += dt; p.m.uniforms.c.value = p.t * 7; if (p.t < 4) return true; this.cena.remove(p.malha); p.malha.geometry.dispose(); p.m.dispose(); return false; });
     this.r.render(this.cena, this.cam); this.posicionar();
     // aparelho lento: baixa a resolução aos poucos
@@ -150,7 +150,7 @@ export class Escritorio {
   private posicionar() {
     const v = new THREE.Vector3(), w = this.no.clientWidth, h = this.no.clientHeight, util = w - this.margens.dir, postos: { el: HTMLElement; x: number; y: number; l: number }[] = [];
     for (const [k, el] of this.rotulos) {
-      const [tipo, id] = k.split(':'); if (tipo === 'pessoa') { const p = this.pessoas.get(id); if (!p) continue; v.copy(p.cabeca); v.y += 0.17; } else { if (!ANCORAS[id]) continue; const a = ANCORAS[id]; v.set(a[0], util < 600 && id !== 'diretoria' ? 0.75 : 1.75, a[1]); }
+      const [tipo, id] = k.split(':'); if (tipo === 'pessoa') { const p = this.pessoas.get(id); if (!p) continue; v.copy(p.cabeca); v.y += 0.17; } else { if (!ANCORAS[id]) continue; const a = ANCORAS[id]; v.set(a[0], util < 600 && id !== 'direcao' ? 0.75 : 1.75, a[1]); }
       v.project(this.cam); let l = this.larguras.get(el); if (!l) this.larguras.set(el, (l = el.offsetWidth || 90));
       postos.push({ el, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, l });
     }

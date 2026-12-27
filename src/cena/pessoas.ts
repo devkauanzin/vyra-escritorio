@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import type { Estado } from '../dominio/tipos';
+import type { StatusAgente } from '../dominio/agentes';
 import { cor16, geometria, type DadosPessoa } from './carregar';
 
+/** Sem IA conectada, a pessoa só respira: não parece trabalhar. */
+export type Gestual = StatusAgente | 'desconectado';
 interface Gesto { digitar: number; olhar: number; recuo: number; aceno: number }
-const GESTOS: Record<Estado, Gesto> = {
-  trabalhando: { digitar: 1, olhar: 0.25, recuo: 0, aceno: 0 },
-  'na-fila': { digitar: 0.15, olhar: 0.5, recuo: -2, aceno: 1 },
-  aguardando: { digitar: 0, olhar: 1, recuo: -5, aceno: 0.35 },
-  livre: { digitar: 0, olhar: 0.8, recuo: -6, aceno: 0 },
-  bloqueado: { digitar: 0, olhar: 0.4, recuo: 4, aceno: 0 },
+const GESTOS: Record<Gestual, Gesto> = {
+  WORKING: { digitar: 1, olhar: 0.25, recuo: 0, aceno: 0 },
+  WAITING_APPROVAL: { digitar: 0, olhar: 1, recuo: -5, aceno: 0.35 },
+  IDLE: { digitar: 0, olhar: 0.8, recuo: -6, aceno: 0 },
+  COMPLETED: { digitar: 0, olhar: 0.8, recuo: -5, aceno: 0.6 },
+  ERROR: { digitar: 0, olhar: 0.4, recuo: 4, aceno: 0 },
   desconectado: { digitar: 0, olhar: 0, recuo: 0, aceno: 0 },
 };
 interface Junta { osso: THREE.Bone; base: THREE.Quaternion; pai: THREE.Quaternion; paiInv: THREE.Quaternion }
@@ -23,7 +25,7 @@ export class Pessoa {
   readonly base = new THREE.Vector3();
   private j: Record<string, Junta> = {};
   private atual: Gesto = { ...GESTOS.desconectado };
-  estado: Estado = 'desconectado';
+  estado: Gestual = 'desconectado';
 
   constructor(readonly dados: DadosPessoa, b: ArrayBuffer, material: THREE.Material, private fase: number) {
     const g = geometria(b, dados);

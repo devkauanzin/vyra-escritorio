@@ -1,159 +1,84 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import vyra from '../../public/marca/vyra.svg?raw';
 import simbolo from '../../public/marca/simbolo.svg?raw';
 import { Escritorio, type Alvo } from '../cena/escritorio';
-import { Central } from '../dominio/central';
-import { fonteDemonstracao } from '../dominio/demonstracao';
-import { AGENTES, agentePorId, agentesDa, ESTADOS, SALAS, salaPorId } from '../dominio/equipe';
-import { encaminhar } from '../dominio/encaminhar';
-import type { Estado, SalaId, Situacao } from '../dominio/tipos';
+import { AGENTES, SETORES } from '../dominio/agentes';
+import type { Operacao } from '../dominio/operacao';
+import { Sinal, Vazio, Voltar } from './comum';
+import { armazem, gestos, gestual, useOperacao } from './dados';
+import { Agentes, VerAgente, VerSetor } from './paginas/Agentes';
+import { Aprovacoes } from './paginas/Aprovacoes';
+import { Historico } from './paginas/Historico';
+import { Inicio } from './paginas/Inicio';
+import { NovoProjeto, Projetos, VerProjeto } from './paginas/Projetos';
+import { NovaTarefa, Tarefas, VerTarefa } from './paginas/Tarefas';
+import { alvoDoAgente, ir, lerRota, useEndereco, type Rota } from './rotas';
 
-const central = new Central(fonteDemonstracao());
+export type T = React.RefObject<HTMLHeadingElement | null>;
 const Svg = ({ s, className }: { s: string; className?: string }) => <span className={className} aria-hidden="true" dangerouslySetInnerHTML={{ __html: s }} />;
+const ABAS: [string, string, Rota['p'][]][] = [['', 'Escritório', ['inicio', 'setor', 'historico']], ['agentes', 'Agentes', ['agentes', 'agente']], ['tarefas', 'Tarefas', ['tarefas', 'tarefa', 'nova-tarefa']], ['projetos', 'Projetos', ['projetos', 'projeto', 'novo-projeto']], ['aprovacoes', 'Aprovações', ['aprovacoes']]];
 
-/** Estados por forma, não por cor: a marca é preta e branca. */
-function Sinal({ e }: { e: Estado }) {
-  return (
-    <svg className={`sinal ${e}`} viewBox="0 0 16 16" aria-hidden="true">
-      {e === 'trabalhando' && <circle cx="8" cy="8" r="5.5" fill="currentColor" />}
-      {e === 'livre' && <circle cx="8" cy="8" r="4.75" />}
-      {e === 'na-fila' && <><circle cx="8" cy="8" r="4.75" /><path d="M8 3.2a4.8 4.8 0 0 1 0 9.6z" fill="currentColor" stroke="none" /></>}
-      {e === 'aguardando' && <path d="M8 2.2 13.8 8 8 13.8 2.2 8z" fill="currentColor" stroke="none" />}
-      {e === 'bloqueado' && <path d="m4 4 8 8m0-8-8 8" />}
-      {e === 'desconectado' && <path d="M3.5 8h9" />}
-    </svg>
-  );
+function alvoDa(r: Rota, o: Operacao): Alvo {
+  if (r.p === 'setor') return { sala: r.id, pessoa: null }; if (r.p === 'agente') return alvoDoAgente(r.id);
+  const a = r.p === 'tarefa' ? o.tarefas.find((t) => t.id === r.id)?.agente : null; return a ? alvoDoAgente(a) : { sala: null, pessoa: null };
 }
-const lerEndereco = (): Alvo => {
-  const h = decodeURIComponent(location.hash.slice(1)); if (SALAS.some((s) => s.id === h)) return { sala: h, pessoa: null };
-  const a = AGENTES.find((x) => x.id === h); return a ? { sala: a.sala, pessoa: a.id } : { sala: null, pessoa: null };
-};
-const ha = (desde: number, agora: number) => { const m = Math.floor((agora - desde) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h`; };
+function Pagina({ r, o, titulo }: { r: Rota; o: Operacao; titulo: T }) {
+  const c = { o, titulo };
+  switch (r.p) {
+    case 'inicio': return <Inicio {...c} />; case 'agentes': return <Agentes {...c} />; case 'setor': return <VerSetor {...c} id={r.id} />; case 'agente': return <VerAgente {...c} id={r.id} />;
+    case 'tarefas': return <Tarefas {...c} />; case 'nova-tarefa': return <NovaTarefa {...c} />; case 'projetos': return <Projetos {...c} />; case 'novo-projeto': return <NovoProjeto titulo={titulo} />;
+    case 'aprovacoes': return <Aprovacoes {...c} />; case 'historico': return <Historico {...c} />;
+    case 'tarefa': { const t = o.tarefas.find((x) => x.id === r.id); if (t) return <VerTarefa {...c} t={t} />; break; }
+    case 'projeto': { const p = o.projetos.find((x) => x.id === r.id); if (p) return <VerProjeto {...c} p={p} />; break; }
+  }
+  return <><Voltar para="" texto="Escritório" /><h1 ref={titulo} tabIndex={-1}>Não encontrado</h1><Vazio>Este item não existe neste aparelho.</Vazio></>;
+}
 
 export function App() {
-  const r = useSyncExternalStore(central.assinar, central.ler);
-  const [alvo, setAlvo] = useState<Alvo>(lerEndereco); const [passando, setPassando] = useState<string | null>(null);
-  const [carga, setCarga] = useState<number | 'pronto' | 'erro'>(0); const [tentativa, setTentativa] = useState(0);
-  const palco = useRef<HTMLDivElement>(null), painel = useRef<HTMLElement>(null), motor = useRef<Escritorio | null>(null), titulo = useRef<HTMLHeadingElement>(null), primeiro = useRef(true);
-
-  const ir = useCallback((a: Alvo) => {
-    const h = a.pessoa ?? a.sala ?? ''; if (h === decodeURIComponent(location.hash.slice(1))) return;
-    if (h) location.hash = h; else { history.pushState(null, '', location.pathname + location.search); setAlvo({ sala: null, pessoa: null }); }
-  }, []);
-  useEffect(() => { const f = () => setAlvo(lerEndereco()); addEventListener('hashchange', f); addEventListener('popstate', f); return () => { removeEventListener('hashchange', f); removeEventListener('popstate', f); }; }, []);
-  useEffect(() => {
-    const ver = () => (document.hidden ? central.desligar() : central.ligar()); ver(); document.addEventListener('visibilitychange', ver);
-    return () => { document.removeEventListener('visibilitychange', ver); central.desligar(); };
-  }, []);
+  const o = useOperacao(), endereco = useEndereco(), rota = useMemo(() => lerRota(endereco), [endereco]), a = alvoDa(rota, o), alvo = useMemo(() => a, [a.sala, a.pessoa]);
+  const [passando, setPassando] = useState<string | null>(null), [carga, setCarga] = useState<number | 'pronto' | 'erro'>(0), [tentativa, setTentativa] = useState(0);
+  const palco = useRef<HTMLDivElement>(null), painel = useRef<HTMLElement>(null), motor = useRef<Escritorio | null>(null), titulo = useRef<HTMLHeadingElement>(null), primeiro = useRef(true), ultimoAlvo = useRef(alvo); ultimoAlvo.current = alvo;
 
   useEffect(() => {
     let vivo = true, e: Escritorio | null = null; setCarga(0);
     try {
-      e = new Escritorio(palco.current!, { aoTocar: ir, aoPassar: setPassando, simbolo: simbolo.match(/ d="([^"]+)"/)![1] }); motor.current = e; margens();
-      e.carregar((p) => vivo && setCarga(p)).then(() => { if (!vivo || !e) return; e.situacoes(central.ler().situacoes); const a = lerEndereco(); if (a.sala) e.focar(a); setCarga('pronto'); }).catch((x) => { if (vivo) { console.error(x); setCarga('erro'); } });
+      e = new Escritorio(palco.current!, { aoTocar: (x) => ir(x.pessoa ?? x.sala ?? ''), aoPassar: setPassando, simbolo: simbolo.match(/ d="([^"]+)"/)![1] }); motor.current = e; margens();
+      e.carregar((p) => vivo && setCarga(p)).then(() => { if (!vivo || !e) return; e.gestos(gestos(armazem.ler())); if (ultimoAlvo.current.sala) e.focar(ultimoAlvo.current); setCarga('pronto'); }).catch((x) => { if (vivo) { console.error(x); setCarga('erro'); } });
     } catch (x) { console.error(x); setCarga('erro'); }
     return () => { vivo = false; motor.current = null; e?.fechar(); };
-  }, [ir, tentativa]);
-  useEffect(() => central.escutar((e) => motor.current?.evento(e)), []);
-  useEffect(() => { motor.current?.situacoes(r.situacoes); }, [r.situacoes]);
-  useEffect(() => { motor.current?.focar(alvo); if (primeiro.current) { primeiro.current = false; return; } painel.current?.querySelector('.rolagem')?.scrollTo(0, 0); titulo.current?.focus({ preventScroll: true }); }, [alvo]);
+  }, [tentativa]);
+  useEffect(() => armazem.escutar((c) => { if (c.tipo === 'criarTarefa' && c.agente && c.agente !== 'manager') motor.current?.entregar(c.agente); }), []);
+  useEffect(() => { motor.current?.gestos(gestos(o)); }, [o]);
+  useEffect(() => { motor.current?.focar(alvo); }, [alvo]);
+  useEffect(() => { if (primeiro.current) { primeiro.current = false; return; } painel.current?.querySelector('.rolagem')?.scrollTo(0, 0); titulo.current?.focus({ preventScroll: true }); }, [endereco]);
 
   function margens() {
     const p = painel.current?.getBoundingClientRect(), c = palco.current?.getBoundingClientRect(); if (!p || !c) return;
     motor.current?.definirMargens(p.width < c.width * 0.9 ? { esq: 0, dir: p.width, topo: 64, base: 0 } : { esq: 0, dir: 0, topo: 76, base: p.height - 16 });
   }
-  useLayoutEffect(() => { const o = new ResizeObserver(margens); o.observe(painel.current!); o.observe(palco.current!); return () => o.disconnect(); }, []);
+  useLayoutEffect(() => { const x = new ResizeObserver(margens); x.observe(painel.current!); x.observe(palco.current!); return () => x.disconnect(); }, []);
   const rotulo = (k: string) => (el: HTMLElement | null) => { if (el) motor.current?.rotulos.set(k, el); else motor.current?.rotulos.delete(k); };
-  const pronto = carga === 'pronto';
+  const aberto = carga === 'pronto', esperando = o.aprovacoes.filter((x) => x.situacao === 'pendente').length, curto = ['inicio', 'setor'].includes(rota.p);
 
   return (
-    <div className="app">
+    <div className={`app ${curto ? '' : 'trabalho'}`}>
       <div className="palco" ref={palco} />
-      {pronto && (
+      {aberto && (
         <div className="rotulos">
-          {!alvo.sala && SALAS.map((s) => <button key={s.id} ref={rotulo(`sala:${s.id}`)} className={`rotulo ${passando === s.id ? 'ativo' : ''}`} tabIndex={-1} onClick={() => ir({ sala: s.id, pessoa: null })}>{s.curto}</button>)}
-          {alvo.sala && AGENTES.filter((a) => a.sala === alvo.sala && (!alvo.pessoa || a.id === alvo.pessoa)).map((a) => (
-            <button key={a.id} ref={rotulo(`pessoa:${a.id}`)} className="rotulo pessoa" tabIndex={-1} onClick={() => ir({ sala: a.sala, pessoa: a.id })}><Sinal e={r.situacoes[a.id].estado} />{a.funcao}</button>))}
+          {!alvo.sala && SETORES.map((s) => <button key={s.id} ref={rotulo(`sala:${s.id}`)} className={`rotulo ${passando === s.id ? 'ativo' : ''}`} tabIndex={-1} onClick={() => ir(s.id)}>{s.nome}</button>)}
+          {alvo.sala && AGENTES.filter((x) => x.setor === alvo.sala && (!alvo.pessoa || x.id === alvo.pessoa)).map((x) => <button key={x.id} ref={rotulo(`pessoa:${x.id}`)} className="rotulo pessoa" tabIndex={-1} onClick={() => ir(x.id)}><Sinal e={gestual(o, x.id)} />{x.nome}</button>)}
         </div>
       )}
-      <header>
-        <button className="logo" onClick={() => ir({ sala: null, pessoa: null })} aria-label="VYRA, ver o escritório inteiro"><Svg s={vyra} /></button>
-        {r.demonstracao && <span className="aviso">Demonstração</span>}
-      </header>
-      <aside className="painel" ref={painel} aria-label="Departamentos e pessoas">
-        <div className="rolagem">
-          {alvo.pessoa ? <VerPessoa id={alvo.pessoa} s={r.situacoes[alvo.pessoa]} titulo={titulo} ir={ir} demo={r.demonstracao} /> : alvo.sala ? <VerSala id={alvo.sala as SalaId} r={r} titulo={titulo} ir={ir} /> : <VerTudo r={r} titulo={titulo} ir={ir} />}
-        </div>
+      <header><button className="logo" onClick={() => ir('')} aria-label="VYRA, ver o escritório inteiro"><Svg s={vyra} /></button></header>
+      <aside className="painel" ref={painel}>
+        <nav aria-label="Seções">{ABAS.map(([h, t, ps]) => <button key={t} aria-current={ps.includes(rota.p) ? 'page' : undefined} onClick={() => ir(h)}>{t}{h === 'aprovacoes' && esperando > 0 && <i>{esperando}<span className="oculto"> pendentes</span></i>}</button>)}</nav>
+        <main className="rolagem">
+          {armazem.aviso && <p className="falha" role="alert">{armazem.aviso === 'nao-guarda' ? 'Este navegador não está deixando guardar os dados. O que você fizer some ao fechar a página.' : 'Os dados guardados aqui não puderam ser lidos. Separamos uma cópia deles e começamos do zero.'}</p>}
+          <Pagina key={endereco} r={rota} o={o} titulo={titulo} />
+        </main>
       </aside>
-      {!pronto && (
-        <div className="abertura" role="status">
-          <Svg s={simbolo} className="simbolo" />
-          {carga === 'erro' ? <div><p>O escritório 3D não abriu. Verifique a conexão e tente de novo.</p><button className="botao" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button></div>
-            : <><div className="barra"><i style={{ transform: `scaleX(${typeof carga === 'number' ? carga : 1})` }} /></div><span className="oculto">Abrindo o escritório</span></>}
-        </div>
-      )}
+      {!aberto && carga !== 'erro' && <div className="abertura" role="status"><Svg s={simbolo} className="simbolo" /><div className="barra"><i style={{ transform: `scaleX(${carga})` }} /></div><span className="oculto">Abrindo o escritório</span></div>}
+      {carga === 'erro' && <div className="sem3d" role="alert"><p>O escritório 3D não abriu. O painel continua funcionando.</p><button className="botao" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button></div>}
     </div>
-  );
-}
-
-type R = ReturnType<typeof central.ler>; type Ir = (a: Alvo) => void; type T = React.RefObject<HTMLHeadingElement | null>;
-const Voltar = ({ para, texto, ir }: { para: Alvo; texto: string; ir: Ir }) => <button className="voltar" onClick={() => ir(para)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>{texto}</button>;
-
-function VerTudo({ r, titulo, ir }: { r: R; titulo: T; ir: Ir }) {
-  const emUso = matchMedia('(display-mode: standalone)').matches, ios = /iPhone|iPad/.test(navigator.userAgent) && !emUso && self === top;
-  return (
-    <>
-      <h1 ref={titulo} tabIndex={-1}>Escritório</h1>
-      <button className="botao largo" onClick={() => ir({ sala: 'diretoria', pessoa: null })}>Falar com o gerente-geral</button>
-      <ul className="lista">
-        {SALAS.map((s) => (
-          <li key={s.id}><button onClick={() => ir({ sala: s.id, pessoa: null })}>
-            <span><b>{s.nome}</b><small>{s.id === 'diretoria' ? 'Gerente-geral' : s.descricao}</small></span>
-            <span className="sinais">{agentesDa(s.id).map((a) => <span key={a.id}><Sinal e={r.situacoes[a.id].estado} /><i className="oculto">{a.funcao}: {ESTADOS[r.situacoes[a.id].estado]}</i></span>)}</span>
-          </button></li>))}
-      </ul>
-      <label className="chave"><span><b>Demonstração</b><small>As atividades são exemplos. Nenhum agente está conectado ainda.</small></span><input type="checkbox" role="switch" checked={r.demonstracao} onChange={(e) => central.usarDemonstracao(e.target.checked)} /></label>
-      {ios && <p className="nota">Para instalar no iPhone, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>}
-    </>
-  );
-}
-function VerSala({ id, r, titulo, ir }: { id: SalaId; r: R; titulo: T; ir: Ir }) {
-  const s = salaPorId(id), direcao = id === 'diretoria', pedidos = direcao ? r.pedidos : r.pedidos.filter((p) => p.sala === id);
-  return (
-    <>
-      <Voltar para={{ sala: null, pessoa: null }} texto="Escritório" ir={ir} />
-      <h1 ref={titulo} tabIndex={-1}>{s.nome}</h1><p className="descricao">{s.descricao}</p>
-      {direcao && <Pedir />}
-      <ul className="lista pessoas">{agentesDa(id).map((a) => { const x = r.situacoes[a.id]; return <li key={a.id}><button onClick={() => ir({ sala: id, pessoa: a.id })}><Sinal e={x.estado} /><span><b>{a.funcao}</b><small>{x.atividade ?? ESTADOS[x.estado]}</small></span></button></li>; })}</ul>
-      {pedidos.length > 0 && <section><h2>Pedidos guardados</h2><ul className="pedidos">{pedidos.map((p) => <li key={p.id}><span>{p.texto}{direcao && <small>{salaPorId(p.sala)?.nome}</small>}</span><button onClick={() => central.apagarPedido(p.id)} aria-label={`Apagar o pedido: ${p.texto}`}>Apagar</button></li>)}</ul></section>}
-    </>
-  );
-}
-function VerPessoa({ id, s, titulo, ir, demo }: { id: string; s: Situacao; titulo: T; ir: Ir; demo: boolean }) {
-  const a = agentePorId(id), [agora, setAgora] = useState(Date.now); useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 20000); return () => clearInterval(t); }, []);
-  return (
-    <>
-      <Voltar para={{ sala: a.sala, pessoa: null }} texto={salaPorId(a.sala).nome} ir={ir} />
-      <h1 ref={titulo} tabIndex={-1}>{a.funcao}</h1><p className="descricao">{a.descricao}</p>
-      <div className="agora"><Sinal e={s.estado} /><div><b>{ESTADOS[s.estado]}</b><p>{s.atividade ?? (s.estado === 'desconectado' ? 'Este agente ainda não foi ativado.' : 'Sem tarefa no momento.')}</p>{s.estado !== 'desconectado' && <small>{ha(s.desde, Math.max(agora, s.desde))}{demo && ', atividade de exemplo'}</small>}</div></div>
-      {id === 'gerente-geral' && <Pedir />}
-    </>
-  );
-}
-let rascunho = '';
-function Pedir() {
-  const [texto, setTexto] = useState(rascunho), [escolher, setEscolher] = useState(false), [aviso, setAviso] = useState('');
-  useEffect(() => { rascunho = texto; }, [texto]);
-  const enviar = (sala: SalaId | null) => {
-    if (!texto.trim()) { setAviso('Escreva o pedido antes de enviar.'); return; } const x = central.pedir(texto, sala); if (!x) { setAviso(''); setEscolher(true); return; }
-    setTexto(''); setEscolher(false); setAviso(`Encaminhado para ${salaPorId(x.pedido.sala).nome}. ${x.salvo ? 'O pedido fica guardado neste aparelho até os agentes serem ativados.' : 'Este navegador não permite guardar o pedido, então ele some ao fechar a página.'}`);
-  };
-  return (
-    <form className="pedir" onSubmit={(e) => { e.preventDefault(); enviar(encaminhar(texto)); }}>
-      <label htmlFor="pedido">Seu pedido</label>
-      <textarea id="pedido" rows={2} maxLength={600} value={texto} placeholder="Ex.: criar um site para um cliente novo" onChange={(e) => { setTexto(e.target.value); setEscolher(false); setAviso(''); }} />
-      {escolher ? <div className="escolher"><p>Qual departamento cuida disso?</p>{SALAS.filter((s) => s.id !== 'diretoria').map((s) => <button type="button" className="botao vazado" key={s.id} onClick={() => enviar(s.id)}>{s.nome}</button>)}</div> : <button className="botao">Enviar pedido</button>}
-      <p className="retorno" role="status">{aviso}</p>
-    </form>
   );
 }
