@@ -1,4 +1,4 @@
-import { lookup } from 'node:dns';
+import { lookup, resolve4 } from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import { setTimeout as espera } from 'node:timers/promises';
@@ -18,11 +18,14 @@ for (const [r, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127
 const publico6 = new BlockList(); publico6.addSubnet('2000::', 3, 'ipv6'); internos.addSubnet('2002::', 16, 'ipv6'); internos.addSubnet('2001::', 23, 'ipv6'); internos.addSubnet('2001:db8::', 32, 'ipv6');
 export const enderecoInterno = (ip: string) => (isIP(ip) === 4 ? internos.check(ip, 'ipv4') : !publico6.check(ip, 'ipv6') || internos.check(ip, 'ipv6'));
 /** O endereço vem de um mapa que qualquer um edita. A conferência é feita no IP em que a conexão é aberta de fato. */
-const buscaSegura: LookupFunction = (host, o, volta) => busca(host, o, volta, 3);
-const busca = (host: string, o: Parameters<LookupFunction>[1], volta: Parameters<LookupFunction>[2], vezes: number): void => lookup(host, { ...o, all: true }, (e, l) => {
-  if (e && (e.code === 'EBUSY' || e.code === 'EAI_AGAIN') && vezes > 1) { setTimeout(() => busca(host, o, volta, vezes - 1), 400); return; } // muitas buscas de endereço ao mesmo tempo
-  if (e) return volta(e, '', 4); if (!l.length || l.some((x) => enderecoInterno(x.address))) return volta(Object.assign(new Error('endereço interno'), { code: 'INTERNO' }), '', 4);
-  if (o.all) return (volta as unknown as (e: null, l: { address: string; family: number }[]) => void)(null, l); volta(null, l[0].address, l[0].family);
+const buscaSegura: LookupFunction = (host, o, volta) => lookup(host, { ...o, all: true }, (e, l) => {
+  // o serviço de nomes do servidor às vezes recusa por estar ocupado: pergunta direto por outro caminho
+  if (e?.code === 'EBUSY' || e?.code === 'EAI_AGAIN') return resolve4(host, (e2, ips) => conclui(e2 && Object.assign(new Error('nome não consultado'), { code: e2.code === 'ENOTFOUND' ? 'ENOTFOUND' : 'NOMES' }), (ips ?? []).map((address) => ({ address, family: 4 }))));
+  conclui(e, l);
+  function conclui(e: NodeJS.ErrnoException | null, l: { address: string; family: number }[]) {
+    if (e) return volta(e, '', 4); if (!l.length || l.some((x) => enderecoInterno(x.address))) return volta(Object.assign(new Error('endereço interno'), { code: 'INTERNO' }), '', 4);
+    if (o.all) return (volta as unknown as (e: null, l: { address: string; family: number }[]) => void)(null, l); volta(null, l[0].address, l[0].family);
+  }
 });
 
 function pede(url: URL, sinal: AbortSignal): Promise<{ status: number; vai?: string; corpo: Buffer; tipo: string }> {
@@ -31,7 +34,7 @@ function pede(url: URL, sinal: AbortSignal): Promise<{ status: number; vai?: str
       const p: Buffer[] = []; let n = 0; const fim = () => { let c: Buffer = Buffer.concat(p); const z = x.headers['content-encoding'], o = { maxOutputLength: 8_000_000 }; try { c = z === 'gzip' ? gunzipSync(c, o) : z === 'br' ? brotliDecompressSync(c, o) : z === 'deflate' ? inflateSync(c, o) : c; } catch { return nao(new FalhaRede('erro', 'resposta ilegível')); } ok({ status: x.statusCode ?? 0, vai: x.headers.location, corpo: c, tipo: x.headers['content-type'] ?? '' }); };
       x.on('data', (b: Buffer) => { n += b.length; if (n > LIMITE) { r.destroy(); nao(new FalhaRede('erro', 'página grande demais')); } else p.push(b); }); x.on('end', fim); x.on('error', nao);
     });
-    r.on('error', (e: NodeJS.ErrnoException) => { const c = e.code ?? ''; nao(e instanceof FalhaRede ? e : c === 'INTERNO' ? new FalhaRede('proibido', 'endereço interno') : c === 'ENOTFOUND' ? new FalhaRede('dns', 'o endereço não existe') : /^(CERT_HAS_EXPIRED|ERR_TLS_CERT_ALTNAME_INVALID|DEPTH_ZERO_SELF_SIGNED_CERT)$/.test(c) ? new FalhaRede('certificado', c === 'CERT_HAS_EXPIRED' ? 'o certificado de segurança venceu' : 'o certificado de segurança não é deste endereço') : e.name === 'AbortError' || c === 'ABORT_ERR' ? new FalhaRede('tempo', 'demorou demais') : new FalhaRede('erro', c || 'sem resposta')); });
+    r.on('error', (e: NodeJS.ErrnoException) => { const c = e.code ?? ''; nao(e instanceof FalhaRede ? e : c === 'INTERNO' ? new FalhaRede('proibido', 'endereço interno') : c === 'ENOTFOUND' ? new FalhaRede('dns', 'o endereço não existe') : /^(CERT_HAS_EXPIRED|ERR_TLS_CERT_ALTNAME_INVALID|DEPTH_ZERO_SELF_SIGNED_CERT)$/.test(c) ? new FalhaRede('certificado', c === 'CERT_HAS_EXPIRED' ? 'o certificado de segurança venceu' : 'o certificado de segurança não é deste endereço') : e.name === 'AbortError' || c === 'ABORT_ERR' ? new FalhaRede('tempo', 'demorou demais') : new FalhaRede('erro', c === 'NOMES' ? 'o endereço do site não respondeu' : c.startsWith('CERT') || c.startsWith('UNABLE') ? 'certificado de segurança incompleto' : 'o site não respondeu')); });
   });
 }
 async function segue(url: string, sinal: AbortSignal): Promise<Resposta> {

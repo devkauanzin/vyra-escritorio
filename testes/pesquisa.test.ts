@@ -63,6 +63,9 @@ describe('pesquisa do studio', () => {
     const r = await roda('vyra-studio-prospect'), l = r.achados as Achado[]; expect(por(l, 'Numero 51')).toMatchObject({ telefone: '(31) 99777-0051', nivel: 'media', qualificado: true, whatsapp: '', origem: 'cadastro', endereco: 'Rua de Teste, 51, Centro', fonte: 'https://minhareceita.org/00000051000199' }); expect(por(l, 'Corte Bom')).toMatchObject({ telefone: '(31) 3333-0052', nivel: 'baixa', qualificado: false });
     expect(por(l, 'Numero 51')!.necessidade).toContain('não diz como ela marca horário'); expect(JSON.stringify(r)).not.toMatch(/SECRETO|pessoal@teste/); expect([celularAtual('3191146538'), celularAtual('3133334444'), celularAtual('31991146538')]).toEqual(['31991146538', '3133334444', '31991146538']);
   });
+  it('site que termina em erro 404 continua com prova da oportunidade', async () => {
+    const f = redeFalsa(), r = await roda('vyra-prospect', { ...f, pagina: async (u) => ({ url: `${u}inicio`, status: 404, corpo: '' }) }), c = conferirAchados(r.achados, r.paginas).achados.find((a) => a.necessidade.includes('404'))!; expect(c.provas!.find((p) => p.campo === 'oportunidade')!.url).toMatch(/inicio$/);
+  });
   it('guarda a lista do mês, não repete a consulta e tira quem já foi usado', async () => {
     const m = new Map<string, string>(), arquivos = { ler: async (n: string) => m.get(n) ?? null, gravar: async (n: string, t: string) => { m.set(n, t); } }, rede = redeFalsa(), p = (agora: number) => criarPesquisador(rede, { agora: () => agora, pausa: 0, arquivos }), pedidos = () => rede.consultas.filter((c) => c.includes('3106200')).length;
     const r = await p(OITO).pesquisar('vyra-studio-prospect', VAZIA, S); expect(m.get('cadastro-3106200')).toContain('Numero 51'); const antes = { leads: [], execucoes: [{ situacao: 'concluida', inicio: OITO, vistos: r.vistos, locais: r.locais!.map((l) => ({ ...l, restam: 1 })) } as unknown as Execucao] };

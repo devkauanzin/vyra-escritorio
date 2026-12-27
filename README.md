@@ -33,7 +33,7 @@ A Vercel publica cada mudança da versão principal, com HTTPS, conforme `vercel
 
 ## O que ainda não existe
 
-Nenhum agente está ligado a um modelo de IA: quem executa e registra o trabalho é a pessoa. Não há login, servidor nem integração externa. Os dados ficam só no aparelho. A pesquisa diária das 8h não está ativa: veja `docs/ROTINA_DIARIA.md`.
+Nenhum agente está ligado a um modelo de IA. A pesquisa de leads é real e segue regras fixas (`docs/ROTINA_DIARIA.md`); no resto, quem executa e registra o trabalho é a pessoa. Nada é enviado para fora: mensagens dependem do seu sim e do seu envio.
 
 ## Onde mexer
 

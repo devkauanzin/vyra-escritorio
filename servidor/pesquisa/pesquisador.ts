@@ -26,7 +26,7 @@ async function visitar(n: Negocio, rede: Rede, sinal: AbortSignal, ano: number):
   const seguro = n.site.replace(/^http:/, 'https:'), comum = n.site.replace(/^https:/, 'http:'); let a = await abre(seguro), extra: Sinal | null = null;
   if (a.f && ['certificado', 'erro'].includes(a.f.motivo)) { const motivo = a.f.motivo, b = await abre(comum); if (b.r) { a = b; if (motivo === 'certificado') extra = 'certificado'; } else if (motivo === 'certificado') return { visita: { tipo: 'fora', url: n.site, motivo: a.f.message } }; }
   if (a.f) return { visita: a.f.motivo === 'dns' ? { tipo: 'fora', url: n.site, motivo: a.f.message } : { tipo: 'sem-conclusao', url: n.site, motivo: a.f.message } };
-  const r = a.r!; if (r.status === 404 || r.status === 410) return { visita: { tipo: 'fora', url: n.site, motivo: 'a página não existe' }, pagina: { url: r.url, texto: `Resposta ${r.status}` } }; if (r.status >= 400) return { visita: { tipo: 'sem-conclusao', url: n.site, motivo: `resposta ${r.status}` } };
+  const r = a.r!; if (r.status === 404) return { visita: { tipo: 'fora', url: n.site, motivo: 'a página não foi encontrada (erro 404)' }, pagina: { url: r.url, texto: `Resposta ${r.status}` } }; if (r.status >= 400) return { visita: { tipo: 'sem-conclusao', url: n.site, motivo: `resposta ${r.status}` } };
   if (SOCIAL.test(new URL(r.url).hostname)) return { visita: { tipo: 'rede-social', url: r.url } };
   const leitura = lerPagina(r, n, ano); if (extra) leitura.sinais = [extra, ...leitura.sinais.filter((s) => s !== 'inseguro')]; return { visita: { tipo: 'lida', url: r.url, leitura }, pagina: { url: r.url, texto: leitura.texto } };
 }
@@ -52,7 +52,7 @@ export function criarPesquisador(rede: Rede, { agora = Date.now, pausa = 1000, a
         const visitados = await Promise.all(grupo.map(async (n) => ({ n, ...(await visitar(n, rede, sinal, ano)) })));
         for (const { n, visita, pagina } of visitados) {
           if (achados.length >= ateAchados) break; vistos.push(curto(n)); restam--; const marcado = id === 'vyra-studio-prospect' && agendaEm(`${n.site} ${n.texto}`), d = marcado ? { recusa: `${n.nome}: já usa ${marcado}` } : decidir(id, n, visita, em); paginas.push({ url: n.url, texto: n.texto }); if (pagina) paginas.push(pagina);
-          if ('recusa' in d) recusados.push(d.recusa); else { if (visita.tipo === 'fora' && !pagina) d.achado.provas = d.achado.provas!.map((p) => (p.campo === 'oportunidade' ? { ...p, url: n.url } : p)); if (repetido(achados, d.achado)) recusados.push(`${n.nome}: repetido na mesma pesquisa`); else achados.push(d.achado); }
+          if ('recusa' in d) recusados.push(d.recusa); else { if (visita.tipo === 'fora') d.achado.provas = d.achado.provas!.map((p) => (p.campo === 'oportunidade' ? { ...p, url: pagina?.url ?? n.url } : p)); if (repetido(achados, d.achado)) recusados.push(`${n.nome}: repetido na mesma pesquisa`); else achados.push(d.achado); }
         }
       }
       locais.push({ nome, novos: total, restam, ...erro });

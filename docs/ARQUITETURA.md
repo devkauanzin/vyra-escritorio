@@ -18,7 +18,7 @@ Toda mudança é um **comando** aplicado por uma função pura, `aplicar(estado,
 | `src/dominio/acesso.ts` | Quem pode executar cada comando |
 | `src/dominio/operacao.ts` | Aplica comandos e calcula os números do início |
 | `src/dominio/comercial.ts`, `operacao-comercial.ts` | Leads, oportunidades, abordagens, conversas e entregas |
-| `src/dominio/rotina.ts`, `src/servicos/rotina-diaria.ts` | Regras da pesquisa diária, ainda sem servidor. Ver `docs/ROTINA_DIARIA.md` |
+| `src/dominio/rotina.ts`, `src/servicos/rotina-diaria.ts` | Regras da pesquisa diária. Ver `docs/ROTINA_DIARIA.md` |
 | `src/armazenamento/` | Guarda no aparelho, valida, sincroniza abas, copia e restaura |
 | `src/servicos/` | Contrato de IA e orquestrador |
 | `src/integracoes/` | Portão das ações externas |
@@ -82,27 +82,27 @@ Ainda não existe: a fila que executa as tarefas do plano em sequência, a retom
 
 ## Dados
 
-Ficam no `localStorage`, em `vyra:operacao:v2`. Os dados da versão 1 são convertidos na primeira abertura, e a chave antiga fica intacta. Se a versão anterior voltar ao ar, ela reabre os dados antigos, sem o que foi feito depois. Antes de cada comando o armazém relê o disco, então duas abas não se sobrescrevem. Dados ilegíveis são separados em outra chave, nunca apagados. Os pedidos da versão anterior viram solicitações do MANAGER, e a chave antiga é mantida.
+Com a conta aberta, ficam no servidor, com uma cópia em `vyra:nuvem:v1`. Sem ela, ficam no `localStorage`, em `vyra:operacao:v2`, que a conta nunca altera. Os dados da versão 1 são convertidos na primeira abertura, e a chave antiga fica intacta. Se a versão anterior voltar ao ar, ela reabre os dados antigos, sem o que foi feito depois. Antes de cada comando o armazém relê o disco, então duas abas não se sobrescrevem. Dados ilegíveis são separados em outra chave, nunca apagados. Os pedidos da versão anterior viram solicitações do MANAGER, e a chave antiga é mantida.
 
 ## Segurança
 
 - Nenhuma chave de API no código. `ProvedorIA` deve chamar o servidor da VYRA, que guarda a chave.
 - Nenhum comando livre: integrações são uma lista fechada por tipo de ação.
 - A política de conteúdo do `vercel.json` só permite falar com o próprio endereço.
-- **Limite atual:** não há login. As permissões organizam o sistema, mas quem abre o aparelho pode alterar o armazenamento do navegador. Controle de acesso e auditoria à prova de alteração exigem servidor.
+- **Acesso:** sem servidor configurado não há login, e os dados ficam no aparelho. Com ele, só entra quem tem a senha, e autoria e horário são conferidos no servidor.
 
-## Proposta para o servidor (não executada)
+## Servidor
 
-Nada abaixo foi criado. Exige escolha do serviço e autorização.
+Funções da Vercel em `api/`, que só apontam para `servidor/`. O build junta tudo em `servidor/pronto/servidor.mjs`. O servidor usa a mesma função `aplicar` da tela: as regras existem num lugar só.
 
-```sql
-create table projetos   (id text primary key, dono uuid not null, dados jsonb not null, mudou_em timestamptz not null default now());
-create table tarefas    (id text primary key, dono uuid not null, projeto text references projetos(id), agente text, status text not null, dados jsonb not null, mudou_em timestamptz not null default now());
-create table aprovacoes (id text primary key, dono uuid not null, tarefa text references tarefas(id), situacao text not null, dados jsonb not null, decidida_por uuid, decidida_em timestamptz);
-create table registros  (n bigint generated always as identity primary key, dono uuid not null, em timestamptz not null default now(), ator jsonb not null, tipo text not null, texto text not null, refs jsonb not null default '{}');
-revoke update, delete on registros from public;
--- mais: regra por linha limitando cada dono aos próprios dados, com login e segundo fator
-```
+| Porta | O que faz |
+|---|---|
+| `entrar` | Confere a senha e cria um cookie assinado, válido por 180 dias |
+| `estado` | Lê e recebe comandos do aparelho |
+| `pesquisar` | Pesquisa pedida pela pessoa |
+| `rotina-vyra`, `rotina-studio` | Chamadas pelo relógio, com segredo |
+
+O aparelho aplica o comando na hora e o põe numa fila (`src/interface/nuvem.ts`). Sem internet, a fila espera. Detalhes em `docs/ROTINA_DIARIA.md`.
 
 ## Decisões
 
@@ -133,20 +133,6 @@ Segue a imagem de referência: mesas abertas à esquerda, copa ao fundo, sala de
 4. **O 3D é uma maquete realista, não uma fotografia.** De muito perto, rostos e roupas são simples.
 5. **Os dados ficam só no aparelho.** Limpar os dados do navegador apaga tudo. A página Histórico baixa e restaura uma cópia.
 
-## Servidor dos agentes
-
-Proposta: Cloudflare Workers com Durable Objects. Relógio, busca, banco e migração estão detalhados em `docs/ROTINA_DIARIA.md`.
-
-- Um objeto por agente, com memória própria (SQLite) e alarme para acordar sozinho.
-- Um objeto para a central, que aplica os comandos de `operacao.ts` e transmite o estado ao aplicativo por WebSocket.
-- Toda ação externa passa pelo portão e espera a sua aprovação.
-- Limite diário de chamadas de IA por agente, para nunca gerar despesa sem querer.
-
-O plano gratuito inclui Durable Objects com SQLite e limites diários; ao passar do limite, a operação falha em vez de cobrar. Confirme os valores vigentes antes de contratar: https://developers.cloudflare.com/durable-objects/platform/pricing
-
-Alternativas descartadas por enquanto: Supabase gratuito (pausa após uma semana sem atividade) e computador próprio (precisa ficar ligado).
-
 ## Decisões que dependem de você
 
-- Criar ou não uma conta gratuita na Cloudflare para os agentes.
 - Qual modelo de IA usar e o limite de gasto, inclusive zero.

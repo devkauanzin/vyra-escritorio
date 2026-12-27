@@ -18,7 +18,7 @@ export function consulta(agente: ComercialId, [cidade, uf]: Cidade) {
   // pedido pequeno: o servidor é gratuito e recusa os grandes quando está cheio
   const studio = agente === 'vyra-studio-prospect';
   // ".c out tags" devolve a própria cidade: sem ela, a consulta não valeu
-  return `[out:json][timeout:${studio ? 25 : 40}][maxsize:${studio ? 33554432 : 67108864}];${area}.c out tags;(${studio ? 'nwr(area.c)["name"][!"brand"]["shop"~"^(hairdresser|barber)$"];' : chaves});out meta center 3000;`;
+  return `[out:json][timeout:${studio ? 25 : 60}][maxsize:${studio ? 33554432 : 67108864}];${area}.c out tags;(${studio ? 'nwr(area.c)["name"][!"brand"]["shop"~"^(hairdresser|barber)$"];' : chaves});out meta center 3000;`;
 }
 
 const DDD = /^[1-9][1-9]/;
