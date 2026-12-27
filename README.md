@@ -15,6 +15,12 @@ npm run verificar  # percorre o aplicativo em iPhone e computador (com o preview
 
 `dist/` é um site estático: funciona em qualquer hospedagem com HTTPS. O HTTPS é obrigatório para instalar no iPhone.
 
+## Publicação
+
+Cada mudança na versão principal é testada e publicada no GitHub Pages por `.github/workflows/publicar.yml`. É preciso ligar uma vez: Settings, Pages, Source, GitHub Actions.
+
+Endereço: https://devkauanzin.github.io/vyra-escritorio/
+
 ## O que existe nesta etapa
 
 - Escritório 3D com cinco departamentos e onze pessoas.
