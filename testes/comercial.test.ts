@@ -3,13 +3,13 @@ import { Armazem, CHAVE_V1, type Resultado } from '../src/armazenamento/armazem'
 import { validar } from '../src/armazenamento/validar';
 import { SISTEMA, VOCE, type Ator } from '../src/dominio/acesso';
 import { AGENTES, agentesDo, SETORES } from '../src/dominio/agentes';
-import { indicadores, type ComercialId, type DadosLead } from '../src/dominio/comercial';
+import { COMERCIAIS, indicadores, type ComercialId, type DadosLead } from '../src/dominio/comercial';
 import type { Comando } from '../src/dominio/operacao';
 import { agoraNoBrasil } from '../src/dominio/rotina';
 import { INTEGRACOES } from '../src/integracoes/portao';
 import { CONEXOES } from '../src/servicos/ia';
 import { carteiras, Orquestrador } from '../src/servicos/orquestrador';
-import { AVISADORES, conferirAchados, PESQUISADORES, resumoDoDia, rodarRotina, type Pesquisador } from '../src/servicos/rotina-diaria';
+import { AVISADORES, conferirAchados, resumoDoDia, rodarAgente, type Avisador, type Pesquisador } from '../src/servicos/rotina-diaria';
 
 const VP: Ator = { tipo: 'agente', id: 'vyra-prospect' }, SP: Ator = { tipo: 'agente', id: 'vyra-studio-prospect' }, MANAGER: Ator = { tipo: 'agente', id: 'manager' };
 const L: DadosLead = { nome: 'Negócio de teste', segmento: 'Clínica', cidade: 'Santos', estado: 'sp', site: '', instagram: '@negocio.teste', telefone: '(13) 3000-0000', email: '', necessidade: 'Sem site', justificativa: 'Atende no bairro e só tem Instagram', mensagem: 'Olá', observacoes: '', origem: 'indicacao', fonte: 'Pessoa de teste', missao: null };
@@ -28,7 +28,7 @@ describe('equipe comercial', () => {
     expect(AGENTES.slice(10).map((x) => x.nome)).toEqual(['VYRA PROSPECT', 'VYRA STUDIO PROSPECT']); expect(SETORES.slice(5).map((s) => [s.nome, agentesDo(s.id).length])).toEqual([['Comercial VYRA', 1], ['Comercial VYRA Studio', 1]]);
     expect(AGENTES.slice(10).map((x) => [x.ficha!.publico.length, x.ficha!.responsabilidades.length])).toEqual([[5, 9], [5, 9]]);
   });
-  it('nada está ligado: IA, pesquisa, aviso ou envio', () => { expect([CONEXOES.size, PESQUISADORES.size, AVISADORES.length, INTEGRACOES.size]).toEqual([0, 0, 0, 0]); });
+  it('nada está ligado: IA, aviso ou envio', () => { expect([CONEXOES.size, AVISADORES.length, INTEGRACOES.size]).toEqual([0, 0, 0]); });
 });
 describe('leads', () => {
   it('as duas listas nunca se misturam', () => {
@@ -75,18 +75,18 @@ describe('conversas e entregas', () => {
 });
 describe('rotina diária (com pesquisador falso, só no teste)', () => {
   const url = 'https://exemplo.com/a', achado = (x: object = {}) => ({ nome: 'Barbearia Teste', segmento: 'Barbearia', cidade: 'Santos', estado: 'SP', site: '', instagram: '@barbeariateste', telefone: '(13) 99999-0000', necessidade: 'Agenda por mensagem', justificativa: 'Perfil pede horário por mensagem', mensagem: 'Olá', fonte: url, qualificado: true, ...x });
-  const pagina = (texto = 'BARBEARIA  TESTE em Santos. Ligue +55 13 99999-0000. @barbeariateste') => ({ url, texto }), P = (f: Pesquisador['pesquisar']): Pesquisador => ({ pesquisar: f }), bom = P(async () => ({ paginas: [pagina()], achados: [achado()] })), roda = (v = bom, s = bom, av: Parameters<typeof rodarRotina>[2] = [], prazo = 1000) => rodarRotina(a, new Map([['vyra-prospect', v], ['vyra-studio-prospect', s]]), av, prazo);
+  const pagina = (texto = 'BARBEARIA  TESTE em Santos. Ligue +55 13 99999-0000. @barbeariateste') => ({ url, texto }), P = (f: Pesquisador['pesquisar']): Pesquisador => ({ pesquisar: f }), bom = P(async () => ({ paginas: [pagina()], achados: [achado()] })), roda = async (v = bom, s = bom, avisadores: Avisador[] = [], prazo = 1000) => { const r: Record<string, string> = {}; await Promise.all(COMERCIAIS.map(async (id) => { r[id] = await rodarAgente(a, id, id === 'vyra-prospect' ? v : s, { avisadores, prazo }); })); return r; };
   it('usa o horário de São Paulo', () => { expect(agoraNoBrasil(Date.UTC(2026, 0, 5, 2, 59))).toEqual({ dia: '2026-01-04', hora: 23 }); expect(agoraNoBrasil(OITO)).toEqual({ dia: '2026-01-05', hora: 8 }); });
-  it('sem pesquisador, nada roda e nada é registrado', async () => { const antes = a.ler(); expect(Object.values(await rodarRotina(a))).toEqual(['Sem pesquisador ligado.', 'Sem pesquisador ligado.']); expect(a.ler()).toBe(antes); });
+  it('a pessoa pode adiantar a pesquisa, mas só uma por dia', async () => { agora = SEIS; expect(await rodarAgente(a, 'vyra-prospect', bom)).toBe('Ainda não é hora.'); expect(await rodarAgente(a, 'vyra-prospect', bom, { manual: true })).toBe('concluida'); agora = OITO; expect((await roda())['vyra-prospect']).toMatch('já foi concluída'); });
   it('entrega uma vez por dia, em listas separadas, sem repetir lead no dia seguinte', async () => {
-    const avisos: string[] = [], av = [{ avisar: async (_: string, t: string) => { avisos.push(t); } }]; agora = SEIS; expect(Object.values(await roda())).toEqual(['Ainda não é hora.', 'Ainda não é hora.']); agora = OITO; await roda(bom, bom, av); const antes = a.ler(); expect(Object.values(await roda(bom, bom, av))[0]).toMatch('já foi concluída'); expect(a.ler()).toBe(antes); expect(avisos).toHaveLength(1);
-    expect(a.ler().leads.map((l) => [l.agente, l.situacao, l.conferidoEm, l.fonte])).toEqual([['vyra-studio-prospect', 'qualificado', null, url], ['vyra-prospect', 'qualificado', null, url]]); expect(a.ler().execucoes[0].contagem).toEqual({ pesquisados: 1, qualificados: 1, descartados: 0, novos: 1, atualizados: 0, repetidos: 0, semTelefone: 0 });
+    const avisos: string[] = [], av = [{ avisar: async (_: string, t: string) => { avisos.push(t); } }]; agora = SEIS; expect(Object.values(await roda())).toEqual(['Ainda não é hora.', 'Ainda não é hora.']); agora = OITO; await roda(bom, bom, av); const antes = a.ler(); expect(Object.values(await roda(bom, bom, av))[0]).toMatch('já foi concluída'); expect(a.ler()).toBe(antes); expect(avisos).toHaveLength(2);
+    expect(a.ler().leads.map((l) => [l.agente, l.situacao, l.conferidoEm, l.fonte])).toEqual([['vyra-studio-prospect', 'qualificado', null, url], ['vyra-prospect', 'qualificado', null, url]]); expect(a.ler().execucoes[0].contagem).toEqual({ pesquisados: 1, qualificados: 1, descartados: 0, novos: 1, atualizados: 0, repetidos: 0, semTelefone: 0, analisar: 0 });
     agora += 24 * HORA; await roda(); expect(a.ler().leads).toHaveLength(2); expect(a.ler().execucoes).toHaveLength(4); expect(a.ler().execucoes[0].contagem).toMatchObject({ repetidos: 1, novos: 0 }); expect(validar(JSON.parse(a.copia()))).not.toBeNull();
   });
   it('duas chamadas ao mesmo tempo não duplicam', async () => { await Promise.all([roda(), roda()]); expect(a.ler().execucoes).toHaveLength(2); expect(a.ler().leads).toHaveLength(2); });
   it('falha aparece com o motivo, não inventa entrega, não para o outro e tenta até três vezes', async () => {
     const ruim = P(async () => { throw new Error('busca fora do ar'); }), avisos: string[] = [], av = [{ avisar: async (t: string) => { avisos.push(t); } }]; await roda(ruim, bom); expect(a.ler().execucoes.find((e) => e.agente === 'vyra-prospect')).toMatchObject({ situacao: 'falha', erro: 'busca fora do ar', contagem: null, leads: [] }); expect(a.ler().leads).toHaveLength(1); expect(resumoDoDia(a.ler().execucoes, '2026-01-05')).toMatch('falhou. busca fora do ar');
-    await roda(ruim, bom, av); await roda(ruim, bom, av); expect((await roda(ruim, bom, av))['vyra-prospect']).toMatch('tentativas de hoje acabaram'); expect(a.ler().execucoes).toHaveLength(2); expect(avisos).toEqual(['A pesquisa diária falhou']);
+    await roda(ruim, bom, av); await roda(ruim, bom, av); expect((await roda(ruim, bom, av))['vyra-prospect']).toMatch('tentativas de hoje acabaram'); expect(a.ler().execucoes).toHaveLength(2); expect(avisos).toEqual(expect.arrayContaining(['A pesquisa diária falhou']));
   });
   it('execução presa é retomada depois da trava, e demora vira falha', async () => {
     faz({ tipo: 'iniciarRotina', agente: 'vyra-prospect' }, SISTEMA); nega({ tipo: 'iniciarRotina', agente: 'vyra-prospect' }, SISTEMA); agora += HORA; expect((await roda())['vyra-prospect']).toBe('concluida'); expect(a.ler().execucoes.find((e) => e.agente === 'vyra-prospect')!.tentativas).toBe(2);

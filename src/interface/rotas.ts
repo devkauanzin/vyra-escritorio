@@ -3,10 +3,10 @@ import { ehComercial, type ComercialId } from '../dominio/comercial';
 import { agente, ehAgente, SETORES, type AgenteId, type SetorId } from '../dominio/agentes';
 
 export type Rota =
-  | { p: 'inicio' | 'agentes' | 'tarefas' | 'projetos' | 'aprovacoes' | 'historico' | 'nova-tarefa' | 'novo-projeto' | 'conversas' | 'entregas' }
+  | { p: 'inicio' | 'agentes' | 'tarefas' | 'projetos' | 'aprovacoes' | 'historico' | 'nova-tarefa' | 'novo-projeto' | 'conversas' | 'entregas' | 'conta' }
   | { p: 'conversa' | 'leads' | 'novo-lead'; id: ComercialId }
   | { p: 'setor'; id: SetorId } | { p: 'agente'; id: AgenteId } | { p: 'tarefa' | 'projeto' | 'lead' | 'entrega'; id: string };
-const SIMPLES = ['agentes', 'tarefas', 'projetos', 'aprovacoes', 'historico', 'nova-tarefa', 'novo-projeto', 'conversas', 'entregas'] as const;
+const SIMPLES = ['agentes', 'tarefas', 'projetos', 'aprovacoes', 'historico', 'nova-tarefa', 'novo-projeto', 'conversas', 'entregas', 'conta'] as const;
 
 export function lerRota(h: string): Rota {
   const s = SIMPLES.find((x) => x === h); if (s) return { p: s }; if (ehAgente(h)) return { p: 'agente', id: h };

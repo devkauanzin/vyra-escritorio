@@ -5,8 +5,9 @@ import { ehComercial } from '../../dominio/comercial';
 import type { Operacao } from '../../dominio/operacao';
 import { encerrada, porPrioridade } from '../../dominio/tarefas';
 import { Erro, ListaTarefas, Registros, Sinal, textoGestual, Vazio, Voltar } from '../comum';
-import { armazem, conectado, gestual } from '../dados';
+import { armazem, conectado, gestual, pesquisando } from '../dados';
 import { ir } from '../rotas';
+import { Pesquisa } from './Conta';
 import { Coordenacao, PerfilComercial } from './Comercial';
 import { semear } from './Tarefas';
 import type { T } from '../App';
@@ -27,10 +28,10 @@ export function VerAgente({ o, id, titulo }: { o: Operacao; id: AgenteId; titulo
     <>
       <Voltar para={a.setor} texto={setor(a.setor).nome} />
       <h1 ref={titulo} tabIndex={-1}>{a.nome}</h1><p className="descricao">{a.especialidade}. {a.descricao}</p>
-      {id === 'manager' && <><Solicitar /><Coordenacao o={o} /></>}{ehComercial(id) && <PerfilComercial o={o} id={id} />}
+      {id === 'manager' && <><Solicitar /><Coordenacao o={o} /></>}{ehComercial(id) && <><PerfilComercial o={o} id={id} /><Pesquisa o={o} id={id} /></>}
       <dl className="ficha">
         <div><dt>IA</dt><dd>{liga ? 'Conectada' : 'Não conectada'}</dd></div>
-        <div><dt>Status</dt><dd><Sinal e={gestual(o, id)} />{STATUS_AGENTE[s.status]}</dd></div>
+        <div><dt>Status</dt><dd><Sinal e={gestual(o, id)} />{pesquisando(o, id) ? 'Pesquisando agora' : STATUS_AGENTE[s.status]}</dd></div>
         <div><dt>Disponibilidade</dt><dd>{DISPONIBILIDADE[disponibilidade(s, liga)]}</dd></div>
         <div><dt>Identificador</dt><dd>{a.id}</dd></div>
         {atual && <div><dt>Agora</dt><dd>{atual.titulo}</dd></div>}{s.erro && <div><dt>Erro</dt><dd>{s.erro}</dd></div>}

@@ -3,17 +3,23 @@ import { aplicar, ErroOperacao, operacaoVazia, type Comando, type Operacao } fro
 import { validar } from './validar';
 
 export const CHAVE = 'vyra:operacao:v2'; export const CHAVE_V1 = 'vyra:operacao:v1'; const PEDIDOS_ANTIGOS = 'vyra:pedidos:v1';
+/** Cópia do que está no servidor. Só existe com a conta aberta, e os dados deste aparelho (CHAVE) nunca são tocados por ela. */
+export const CHAVE_NUVEM = 'vyra:nuvem:v1';
 export type Resultado = { ok: true; id: string } | { ok: false; erro: string };
 export type Aviso = 'nao-guarda' | 'dados-invalidos' | null;
-type Disco = Pick<Storage, 'getItem' | 'setItem'>;
+type Disco = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
+/** Um comando feito no aparelho. Os ids viajam junto, para o servidor chegar ao mesmo resultado. */
+export interface Pedido { chave: string; comando: Comando; em: number; ids: string[] }
+interface Nuvem { revisao: string; fila: Pedido[] }
 export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /**
- * Guarda a operação neste aparelho e avisa a tela. É a peça a trocar quando houver servidor:
- * a tela só usa ler, assinar, escutar e executar.
+ * Guarda a operação neste aparelho e avisa a tela. Com a conta aberta, guarda também a fila
+ * do que ainda não chegou ao servidor: a tela só usa ler, assinar, escutar e executar.
  */
 export class Armazem {
   private op: Operacao; private bruto: string | null = null; private ouvintes = new Set<() => void>(); private escutas = new Set<(c: Comando) => void>();
+  private nuvem: Nuvem | null = null;
   aviso: Aviso = null;
 
   constructor(private disco: Disco | null, private agora = Date.now) {
@@ -27,13 +33,26 @@ export class Armazem {
   executar(c: Comando, ator: Ator = VOCE): Resultado {
     this.sincronizar();
     try {
-      const { operacao, id } = aplicar(this.op, c, ator, { agora: this.agora(), novoId });
-      if (operacao !== this.op) { this.op = operacao; this.grava(); this.avisa(); this.escutas.forEach((f) => f(c)); }
+      const ids: string[] = [], em = this.agora(), { operacao, id } = aplicar(this.op, c, ator, { agora: em, novoId: () => { const i = novoId(); ids.push(i); return i; } });
+      if (operacao !== this.op) { this.op = operacao; if (this.nuvem) this.nuvem = { ...this.nuvem, fila: [...this.nuvem.fila, { chave: novoId(), comando: c, em, ids }] }; this.grava(); this.avisa(); this.escutas.forEach((f) => f(c)); }
       return { ok: true, id };
     } catch (e) { if (e instanceof ErroOperacao) return { ok: false, erro: e.message }; throw e; }
   }
   /** Outra aba pode ter mudado os dados: usa sempre a versão mais nova. */
   sincronizar = () => { const t = this.leDisco(); if (t !== null && t !== this.bruto && this.aviso !== 'nao-guarda') { this.abrir(t); this.avisa(); } };
+
+  naNuvem = () => !!this.nuvem; pendentes = () => this.nuvem?.fila ?? []; revisao = () => this.nuvem?.revisao ?? '';
+  /** O servidor respondeu. O que ainda não foi enviado é refeito por cima do que ele mandou. */
+  receber(revisao: string, operacao: unknown, enviados: string[] = []) {
+    this.sincronizar(); const fila = (this.nuvem?.fila ?? []).filter((p) => !enviados.includes(p.chave)); let o = this.op;
+    if (operacao !== undefined) {
+      const x = validar(operacao); if (!x) throw new Error('O servidor mandou dados que este aplicativo não entende. Atualize a página.'); o = x;
+      for (const p of fila) { const ids = [...p.ids]; try { o = aplicar(o, p.comando, VOCE, { agora: p.em, novoId: () => ids.shift() ?? novoId() }).operacao; } catch { /* o servidor vai dizer o motivo */ } }
+    }
+    this.nuvem = { revisao, fila }; this.op = o; this.grava(); this.avisa();
+  }
+  /** Fecha a conta neste aparelho e volta aos dados que já eram dele. */
+  sairDaNuvem() { if (!this.nuvem) return; this.nuvem = null; this.bruto = null; try { this.disco?.removeItem?.(CHAVE_NUVEM); } catch { /* sem acesso */ } this.op = operacaoVazia(this.agora()); const t = this.leDisco(); if (t !== null) this.abrir(t); this.avisa(); }
 
   copia = () => JSON.stringify(this.op, null, 1);
   /** Substitui tudo pelo conteúdo de uma cópia. Se ela não for válida, nada muda. */
@@ -45,11 +64,11 @@ export class Armazem {
   }
 
   private avisa() { this.ouvintes.forEach((f) => f()); }
-  private leDisco() { try { return this.disco?.getItem(CHAVE) ?? null; } catch { return null; } }
-  private grava() { const t = JSON.stringify(this.op); try { if (!this.disco) throw 0; this.disco.setItem(CHAVE, t); this.bruto = t; this.aviso = this.aviso === 'dados-invalidos' ? this.aviso : null; } catch { this.aviso = 'nao-guarda'; } }
+  private leDisco() { try { return this.disco?.getItem(CHAVE_NUVEM) ?? (this.nuvem ? null : this.disco?.getItem(CHAVE)) ?? null; } catch { return null; } }
+  private grava() { const t = JSON.stringify(this.nuvem ? { nuvem: this.nuvem, operacao: this.op } : this.op); try { if (!this.disco) throw 0; this.disco.setItem(this.nuvem ? CHAVE_NUVEM : CHAVE, t); this.bruto = t; this.aviso = this.aviso === 'dados-invalidos' ? this.aviso : null; } catch { this.aviso = 'nao-guarda'; } }
   private abrir(t: string) {
-    let x: Operacao | null = null; try { x = validar(JSON.parse(t)); } catch { /* tratado abaixo */ }
-    this.bruto = t; if (x) { this.op = x; return; }
+    let x: Operacao | null = null, n: Nuvem | null = null; try { const y = JSON.parse(t); if (y?.nuvem && typeof y.nuvem.revisao === 'string' && Array.isArray(y.nuvem.fila)) { n = y.nuvem; x = validar(y.operacao); } else x = validar(y); } catch { /* tratado abaixo */ }
+    this.bruto = t; if (x) { this.op = x; this.nuvem = n; return; }
     // não descarta o que não entendeu: separa uma cópia antes de recomeçar
     try { this.disco?.setItem(`${CHAVE}:ilegivel:${this.agora()}`, t); } catch { /* sem espaço */ } this.aviso = 'dados-invalidos';
   }

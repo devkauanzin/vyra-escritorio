@@ -7,8 +7,10 @@ import type { Operacao } from '../dominio/operacao';
 import { Sinal, Vazio, Voltar } from './comum';
 import { armazem, gestos, gestual, useOperacao } from './dados';
 import { Agentes, VerAgente, VerSetor } from './paginas/Agentes';
+import { ligarNuvem, useConta } from './nuvem';
 import { Aprovacoes } from './paginas/Aprovacoes';
 import { Conversa, Conversas, Leads, NovoLead, VerLead } from './paginas/Comercial';
+import { VerConta } from './paginas/Conta';
 import { Entregas, VerEntrega, VerExecucao } from './paginas/Entregas';
 import { Historico } from './paginas/Historico';
 import { Inicio } from './paginas/Inicio';
@@ -18,7 +20,7 @@ import { alvoDoAgente, ir, lerRota, useEndereco, type Rota } from './rotas';
 
 export type T = React.RefObject<HTMLHeadingElement | null>;
 const Svg = ({ s, className }: { s: string; className?: string }) => <span className={className} aria-hidden="true" dangerouslySetInnerHTML={{ __html: s }} />;
-const ABAS: [string, string, Rota['p'][]][] = [['', 'Escritório', ['inicio', 'setor', 'historico', 'conversas', 'conversa', 'entregas', 'entrega', 'leads', 'lead', 'novo-lead']], ['agentes', 'Agentes', ['agentes', 'agente']], ['tarefas', 'Tarefas', ['tarefas', 'tarefa', 'nova-tarefa']], ['projetos', 'Projetos', ['projetos', 'projeto', 'novo-projeto']], ['aprovacoes', 'Aprovações', ['aprovacoes']]];
+const ABAS: [string, string, Rota['p'][]][] = [['', 'Escritório', ['inicio', 'setor', 'historico', 'conta', 'conversas', 'conversa', 'entregas', 'entrega', 'leads', 'lead', 'novo-lead']], ['agentes', 'Agentes', ['agentes', 'agente']], ['tarefas', 'Tarefas', ['tarefas', 'tarefa', 'nova-tarefa']], ['projetos', 'Projetos', ['projetos', 'projeto', 'novo-projeto']], ['aprovacoes', 'Aprovações', ['aprovacoes']]];
 
 function alvoDa(r: Rota, o: Operacao): Alvo {
   if (r.p === 'setor') return { sala: r.id, pessoa: null }; if (r.p === 'agente') return alvoDoAgente(r.id);
@@ -30,7 +32,7 @@ function Pagina({ r, o, titulo }: { r: Rota; o: Operacao; titulo: T }) {
   switch (r.p) {
     case 'inicio': return <Inicio {...c} />; case 'agentes': return <Agentes {...c} />; case 'setor': return <VerSetor {...c} id={r.id} />; case 'agente': return <VerAgente {...c} id={r.id} />;
     case 'tarefas': return <Tarefas {...c} />; case 'nova-tarefa': return <NovaTarefa {...c} />; case 'projetos': return <Projetos {...c} />; case 'novo-projeto': return <NovoProjeto titulo={titulo} />;
-    case 'aprovacoes': return <Aprovacoes {...c} />; case 'historico': return <Historico {...c} />;
+    case 'aprovacoes': return <Aprovacoes {...c} />; case 'historico': return <Historico {...c} />; case 'conta': return <VerConta {...c} />;
     case 'conversas': return <Conversas {...c} />; case 'conversa': return <Conversa {...c} id={r.id} />; case 'leads': return <Leads {...c} id={r.id} />; case 'novo-lead': return <NovoLead {...c} id={r.id} />; case 'entregas': return <Entregas {...c} />;
     case 'lead': { const l = o.leads.find((x) => x.id === r.id); if (l) return <VerLead {...c} l={l} />; break; }
     case 'entrega': { const e = o.entregas.find((x) => x.id === r.id), x = o.execucoes.find((y) => y.id === r.id); if (e) return <VerEntrega {...c} e={e} />; if (x) return <VerExecucao {...c} e={x} />; break; }
@@ -53,6 +55,7 @@ export function App() {
     } catch (x) { console.error(x); setCarga('erro'); }
     return () => { vivo = false; motor.current = null; e?.fechar(); };
   }, [tentativa]);
+  useEffect(ligarNuvem, []); const conta = useConta();
   useEffect(() => armazem.escutar((c) => { if (c.tipo === 'criarTarefa' && c.agente && c.agente !== 'manager') motor.current?.entregar(c.agente); }), []);
   useEffect(() => { motor.current?.gestos(gestos(o)); }, [o]);
   useEffect(() => { motor.current?.focar(alvo); }, [alvo]);
@@ -80,6 +83,7 @@ export function App() {
         <nav aria-label="Seções">{ABAS.map(([h, t, ps]) => <button key={t} aria-current={ps.includes(rota.p) ? 'page' : undefined} onClick={() => ir(h)}>{t}{h === 'aprovacoes' && esperando > 0 && <i>{esperando}<span className="oculto"> pendentes</span></i>}</button>)}</nav>
         <main className="rolagem">
           {armazem.aviso && <p className="falha" role="alert">{armazem.aviso === 'nao-guarda' ? 'Este navegador não está deixando guardar os dados. O que você fizer some ao fechar a página.' : 'Os dados guardados aqui não puderam ser lidos. Separamos uma cópia deles e começamos do zero.'}</p>}
+          {conta.erro && rota.p !== 'conta' && <div className="falha" role="alert">{conta.erro} <button className="elo" onClick={() => ir('conta')}>Ver conta</button></div>}
           <Pagina key={endereco} r={rota} o={o} titulo={titulo} />
         </main>
       </aside>

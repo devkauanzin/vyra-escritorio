@@ -9,7 +9,7 @@ export const SISTEMA: Ator = { tipo: 'sistema', id: 'executor' };
 
 type Tipo = Comando['tipo'];
 const HUMANO: Tipo[] = ['criarTarefa', 'editarTarefa', 'moverTarefa', 'registrarEntrega', 'criarProjeto', 'editarProjeto', 'pedirAprovacao', 'decidirAprovacao',
-  'enviarMensagem', 'criarLead', 'editarLead', 'conferirLead', 'avaliarLead', 'criarOportunidade', 'moverOportunidade', 'prepararAbordagem', 'registrarEnvio', 'registrarResposta', 'entregarMissao', 'consolidar'];
+  'enviarMensagem', 'criarLead', 'editarLead', 'conferirLead', 'apagarLead', 'avaliarLead', 'criarOportunidade', 'moverOportunidade', 'prepararAbordagem', 'registrarEnvio', 'registrarResposta', 'entregarMissao', 'consolidar'];
 const AGENTE: Tipo[] = ['moverTarefa', 'registrarEntrega', 'pedirAprovacao'];
 const COMERCIAL: Tipo[] = [...AGENTE, 'enviarMensagem', 'criarLead', 'editarLead', 'avaliarLead', 'criarOportunidade', 'moverOportunidade', 'prepararAbordagem', 'entregarMissao'];
 const MANAGER: Tipo[] = [...AGENTE, 'criarTarefa', 'enviarMensagem', 'consolidar'];

@@ -53,7 +53,7 @@ input:not([type=checkbox]),textarea,select{font:inherit;color:inherit;background
 textarea{padding:12px 14px;resize:none;field-sizing:content;max-height:240px}textarea::placeholder{color:#949494}
 select{appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='1.75'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:16px}
 fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}fieldset label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}input[type=checkbox]{width:20px;height:20px;accent-color:#fff;margin:0;flex:none}
-.acoes{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}.retorno{font-size:14px;color:var(--apagado)}.retorno:empty{display:none}
+.acoes{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}.retorno{font-size:14px;color:var(--apagado)}.retorno:empty{display:none}.retorno{margin-bottom:14px}
 .filtros{display:flex;gap:18px;margin-top:14px}.filtros button{min-height:44px;color:var(--apagado);font-size:15px}.filtros button[aria-pressed=true]{color:var(--branco);font-weight:600;text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
 .decisao{display:grid;gap:12px;background:var(--elevado);border-radius:16px;padding:18px;margin-bottom:16px}.decisao input{background-color:var(--preto)!important}.decisao .elo{text-align:left}.decisao .acoes{margin:0}
 .registros,.entregas{list-style:none;margin:6px 0 14px;padding:0}.registros li,.entregas li{padding:11px 0;border-bottom:1px solid var(--linha)}.entregas p{white-space:pre-wrap;margin:4px 0}
@@ -79,3 +79,4 @@ fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}
 .abordagem{border:1px solid var(--linha);border-radius:16px;padding:16px;margin:12px 0;display:grid;gap:8px}.abordagem .decisao{margin:6px 0 0}.abordagem b{overflow-wrap:anywhere}.abordagem .formulario,.abordagem .acoes{margin:4px 0 0}.resposta{border-left:2px solid var(--branco);padding-left:12px}
 .entregas .campo{margin-top:8px}fieldset.uma{grid-template-columns:1fr}fieldset label{overflow-wrap:anywhere}
 details{margin-top:18px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:4px}.topicos{list-style:disc;padding-left:20px}
+a.botao{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.botao:disabled{opacity:.55;cursor:default}details .links{margin-top:0}

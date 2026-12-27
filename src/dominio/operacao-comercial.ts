@@ -4,7 +4,7 @@ import type { Registro } from './auditoria';
 import { CANAIS, COMERCIAIS, destinoDe, ehComercial, ETAPAS, FORMATOS, nomeComercial, ORIGENS, repetido, SITUACOES_LEAD, type Canal, type ComercialId, type DadosEntrega, type DadosLead, type EtapaOportunidade, type Lead, type SituacaoLead } from './comercial';
 import type { Contexto, Operacao } from './operacao';
 import { curto, exige, longo } from './regras';
-import { agoraNoBrasil, impedimento, type Achado, type Contagem, type Execucao } from './rotina';
+import { agoraNoBrasil, impedimento, type Achado, type Contagem, type Execucao, type Local } from './rotina';
 import type { Tarefa } from './tarefas';
 
 export type ComandoComercial =
@@ -12,6 +12,7 @@ export type ComandoComercial =
   | ({ tipo: 'criarLead'; agente: ComercialId } & DadosLead)
   | ({ tipo: 'editarLead'; lead: string } & DadosLead)
   | { tipo: 'conferirLead'; lead: string }
+  | { tipo: 'apagarLead'; lead: string }
   | { tipo: 'avaliarLead'; lead: string; situacao: SituacaoLead; motivo?: string }
   | { tipo: 'criarOportunidade'; lead: string; titulo: string; proximoPasso: string }
   | { tipo: 'moverOportunidade'; lead: string; oportunidade: string; etapa: EtapaOportunidade }
@@ -20,8 +21,8 @@ export type ComandoComercial =
   | { tipo: 'registrarResposta'; lead: string; abordagem: string; resposta: string }
   | ({ tipo: 'entregarMissao'; tarefa: string } & DadosEntrega)
   | { tipo: 'consolidar'; entregas: string[]; titulo: string; texto: string }
-  | { tipo: 'iniciarRotina'; agente: ComercialId }
-  | { tipo: 'concluirRotina'; execucao: string; achados: Achado[]; recusados: string[]; fontes: string[] }
+  | { tipo: 'iniciarRotina'; agente: ComercialId; /** Pedido pela pessoa, fora do horário. */ manual?: boolean }
+  | { tipo: 'concluirRotina'; execucao: string; achados: Achado[]; recusados: string[]; fontes: string[]; locais?: Local[]; vistos?: string[] }
   | { tipo: 'falharRotina'; execucao: string; erro: string };
 
 /** O que a operação principal empresta: registro, busca de tarefa e pedido de aprovação. */
@@ -33,16 +34,16 @@ export interface Apoio {
 export function aplicarComercial(n: Operacao, c: ComandoComercial, ator: Ator, x: Contexto, ap: Apoio): string {
   /** Um agente só enxerga e altera a própria lista. */
   const dono = (id: ComercialId) => { exige(ehComercial(id), 'Este agente não é comercial.'); exige(ator.tipo !== 'agente' || ator.id === id, 'Um agente só mexe nos próprios leads e na própria conversa.'); };
-  const acharLead = (id: string) => { const l = n.leads.find((y) => y.id === id); exige(l, 'Lead não encontrado.'); dono(l.agente); return l; };
+  const acharLead = (id: string) => { const l = n.leads.find((y) => y.id === id); exige(l, 'Lead não encontrado.'); exige(!l.apagado, 'Os dados deste lead foram apagados.'); dono(l.agente); return l; };
   const poe = (l: Lead) => { n.leads = n.leads.map((y) => (y.id === l.id ? { ...l, mudouEm: x.agora } : y)); return l; };
   const refs = (l: Lead): Partial<Registro> => ({ agente: l.agente, lead: l.id, tarefa: l.missao ?? undefined });
   const dadosLead = (d: DadosLead, de: ComercialId): DadosLead => {
     exige(Object.hasOwn(ORIGENS, d.origem), 'Escolha a origem da informação.'); if (d.missao) exige(ap.acharTarefa(d.missao).agente === de, 'Esta missão é de outro agente.');
-    const l = (k: 'segmento' | 'cidade' | 'site' | 'instagram' | 'telefone' | 'email', nome: string) => { const t = longo(d[k], nome); exige(t.length <= 300, `${nome}: use até 300 caracteres.`); return t; }, estado = d.estado.trim().toUpperCase(); exige(/^([A-Z]{2})?$/.test(estado), 'Estado: use a sigla, como SP.');
+    const l = (k: 'segmento' | 'cidade' | 'site' | 'instagram' | 'telefone' | 'email' | 'whatsapp' | 'endereco', nome: string) => { const t = longo(d[k] ?? '', nome); exige(t.length <= 300, `${nome}: use até 300 caracteres.`); return t; }, estado = d.estado.trim().toUpperCase(); exige(/^([A-Z]{2})?$/.test(estado), 'Estado: use a sigla, como SP.');
     const fonte = longo(d.fonte, 'Fonte'); exige(fonte, 'Preencha: Fonte da informação.'); exige(fonte.length <= 1000, 'Fonte da informação: texto longo demais.');
-    return { nome: curto(d.nome, 'Nome do negócio'), fonte, origem: d.origem, segmento: l('segmento', 'Segmento'), cidade: l('cidade', 'Cidade'), estado, site: l('site', 'Site'), instagram: l('instagram', 'Instagram'), telefone: l('telefone', 'Telefone'), email: l('email', 'E-mail'), necessidade: longo(d.necessidade, 'Necessidade'), justificativa: longo(d.justificativa, 'Justificativa'), mensagem: longo(d.mensagem, 'Mensagem sugerida'), observacoes: longo(d.observacoes, 'Observações'), missao: d.missao || null };
+    return { nome: curto(d.nome, 'Nome do negócio'), fonte, origem: d.origem, segmento: l('segmento', 'Segmento'), cidade: l('cidade', 'Cidade'), estado, site: l('site', 'Site'), instagram: l('instagram', 'Instagram'), telefone: l('telefone', 'Telefone'), email: l('email', 'E-mail'), necessidade: longo(d.necessidade, 'Necessidade'), justificativa: longo(d.justificativa, 'Justificativa'), mensagem: longo(d.mensagem, 'Mensagem sugerida'), observacoes: longo(d.observacoes, 'Observações'), missao: d.missao || null, whatsapp: l('whatsapp', 'WhatsApp'), endereco: l('endereco', 'Endereço') };
   };
-  const meus = (id: ComercialId, menos = '') => n.leads.filter((l) => l.agente === id && l.id !== menos);
+  const meus = (id: ComercialId, menos = '') => n.leads.filter((l) => l.agente === id && l.id !== menos && !l.apagado);
   const cria = (de: ComercialId, d: DadosLead, situacao: SituacaoLead, autor: Ator): Lead => ({ id: x.novoId(), agente: de, ...d, situacao, abordagens: [], oportunidades: [], autor, criadoEm: x.agora, mudouEm: x.agora, pesquisadoEm: x.agora, conferidoEm: autor.tipo === 'humano' ? x.agora : null });
   const acharAbordagem = (l: Lead, id: string) => { const a = l.abordagens.find((y) => y.id === id); exige(a, 'Abordagem não encontrada.'); return a; };
   /** O sim vale para aquele destino: se ele muda, ou o lead sai da lista, pede de novo. */
@@ -65,6 +66,12 @@ export function aplicarComercial(n: Operacao, c: ComandoComercial, ator: Ator, x
       encerraAprovacoes(l, (canal) => destinoDe(l, canal) !== destinoDe(d, canal)); poe({ ...l, ...d, conferidoEm: ator.tipo === 'humano' ? x.agora : null }); ap.registra('lead.editado', `Lead alterado: ${d.nome}`, refs(l)); return l.id;
     }
     case 'conferirLead': { const l = acharLead(c.lead); exige(!l.conferidoEm, 'Este lead já foi conferido.'); poe({ ...l, conferidoEm: x.agora }); ap.registra('lead.conferido', `Dados conferidos: ${l.nome}`, refs(l)); return l.id; }
+    case 'apagarLead': { // pedido de exclusão (LGPD): some tudo que identifica o negócio, inclusive do histórico
+      const l = acharLead(c.lead); encerraAprovacoes(l); const vazio = { nome: 'Dados apagados', segmento: '', cidade: '', estado: '', site: '', instagram: '', telefone: '', email: '', whatsapp: '', endereco: '', necessidade: '', justificativa: '', mensagem: '', observacoes: '', provas: [], abordagens: [], oportunidades: [], apagado: true };
+      n.aprovacoes = n.aprovacoes.map((a) => (a.lead === l.id ? { ...a, titulo: 'Abordagem apagada', detalhe: '', dados: {} } : a)); n.registros = n.registros.map((r) => (r.lead === l.id ? { ...r, texto: 'Registro de um lead apagado' } : r));
+      n.execucoes = n.execucoes.map((e) => (e.leads.includes(l.id) || e.recusados.some((r) => r.startsWith(`${l.nome}:`)) ? { ...e, recusados: e.recusados.filter((r) => !r.startsWith(`${l.nome}:`)), fontes: e.fontes.filter((f) => !(l.provas ?? []).some((p) => p.url === f) || f === l.fonte) } : e));
+      poe({ ...l, ...vazio, situacao: 'descartado' }); ap.registra('lead.apagado', 'Dados de um lead apagados', refs(l)); return l.id;
+    }
     case 'avaliarLead': {
       const l = acharLead(c.lead); exige(Object.hasOwn(SITUACOES_LEAD, c.situacao), 'Situação desconhecida.'); exige(l.situacao !== c.situacao, 'O lead já está nesta situação.');
       if (c.situacao === 'qualificado') exige(l.justificativa, 'Escreva a justificativa antes de qualificar.'); if (c.situacao === 'descartado') encerraAprovacoes(l);
@@ -107,21 +114,22 @@ export function aplicarComercial(n: Operacao, c: ComandoComercial, ator: Ator, x
       ap.registra('entregas.consolidadas', `Entregas consolidadas: ${titulo}`, { agente: 'manager' }); for (const a of COMERCIAIS) if (l.some((e) => e.agente === a)) ap.registra('entregas.consolidadas', `Entrega incluída em: ${titulo}`, { agente: a }); return id;
     }
     case 'iniciarRotina': {
-      exige(ehComercial(c.agente), 'Este agente não é comercial.'); const { dia } = agoraNoBrasil(x.agora), e = n.execucoes.find((y) => y.agente === c.agente && y.dia === dia), nao = impedimento(e, x.agora); exige(!nao, nao ?? '');
-      const y: Execucao = { id: e?.id ?? x.novoId(), agente: c.agente, dia, situacao: 'rodando', tentativas: (e?.tentativas ?? 0) + 1, inicio: x.agora, fim: null, erro: null, contagem: null, leads: [], fontes: [], recusados: [] };
+      exige(ehComercial(c.agente), 'Este agente não é comercial.'); const { dia } = agoraNoBrasil(x.agora), e = n.execucoes.find((y) => y.agente === c.agente && y.dia === dia), nao = impedimento(e, x.agora, c.manual); exige(!nao, nao ?? '');
+      const y: Execucao = { id: e?.id ?? x.novoId(), agente: c.agente, dia, situacao: 'rodando', tentativas: (e?.tentativas ?? 0) + 1, inicio: x.agora, fim: null, erro: null, contagem: null, leads: [], fontes: [], recusados: [], locais: [], vistos: [] };
       if (e) poeExecucao(y); else n.execucoes = [y, ...n.execucoes]; ap.registra('rotina.iniciada', `Pesquisa diária iniciada: ${nomeComercial(c.agente)}, tentativa ${y.tentativas}`, { agente: c.agente }); return y.id;
     }
     case 'concluirRotina': {
-      const e = acharExecucao(c.execucao), k: Contagem = { pesquisados: c.achados.length + c.recusados.length, qualificados: 0, descartados: c.recusados.length, novos: 0, atualizados: 0, repetidos: 0, semTelefone: 0 }, ids: string[] = [];
+      const e = acharExecucao(c.execucao), k: Contagem = { pesquisados: c.achados.length + c.recusados.length, qualificados: 0, descartados: c.recusados.length, novos: 0, atualizados: 0, repetidos: 0, semTelefone: 0, analisar: 0 }, ids: string[] = [];
       for (const a of c.achados) {
-        const { qualificado, ...resto } = a, d = dadosLead({ ...resto, email: '', observacoes: '', origem: 'busca', missao: null }, e.agente), r = repetido(meus(e.agente), d);
+        const { qualificado, nivel, provas, ...resto } = a, d = dadosLead({ email: '', observacoes: '', origem: 'busca', ...resto, missao: null }, e.agente), r = n.leads.find((y) => y.agente === e.agente && y.fonte.split('\n').includes(d.fonte)) ?? repetido(meus(e.agente), d);
+        if (r?.apagado) { k.repetidos++; continue; }
         if (r) { // já conhecido: só completa o que faltava, nunca troca o que a pessoa conferiu
-          const falta = (['site', 'instagram', 'telefone'] as const).filter((y) => !r[y] && d[y]); if (falta.length && !ids.includes(r.id)) { poe({ ...r, ...Object.fromEntries(falta.map((y) => [y, d[y]])), fonte: `${r.fonte}\n${d.fonte}`.slice(0, 1000), pesquisadoEm: x.agora, conferidoEm: null }); ids.push(r.id); k.atualizados++; } else k.repetidos++; continue;
+          const falta = (['site', 'instagram', 'telefone', 'whatsapp', 'email', 'endereco'] as const).filter((y) => !r[y] && d[y]); if (falta.length && !ids.includes(r.id)) { poe({ ...r, ...Object.fromEntries(falta.map((y) => [y, d[y]])), fonte: r.fonte.split('\n').includes(d.fonte) ? r.fonte : `${r.fonte}\n${d.fonte}`.slice(0, 1000), provas: [...(r.provas ?? []), ...(provas ?? []).filter((p) => falta.some((y) => y === p.campo))], pesquisadoEm: x.agora, conferidoEm: null }); ids.push(r.id); k.atualizados++; } else k.repetidos++; continue;
         }
         if (qualificado) exige(d.necessidade && d.justificativa && d.mensagem, `Faltam necessidade, justificativa ou mensagem em: ${d.nome}.`);
-        const l = cria(e.agente, d, qualificado ? 'qualificado' : 'descartado', { tipo: 'agente', id: e.agente }); n.leads = [l, ...n.leads]; ids.push(l.id); k.novos++; k[qualificado ? 'qualificados' : 'descartados']++; if (!l.telefone) k.semTelefone++;
+        const situacao: SituacaoLead = qualificado ? 'qualificado' : nivel ? 'novo' : 'descartado', l: Lead = { ...cria(e.agente, d, situacao, { tipo: 'agente', id: e.agente }), ...(nivel ? { nivel } : {}), ...(provas ? { provas } : {}) }; n.leads = [l, ...n.leads]; ids.push(l.id); k.novos++; if (situacao === 'novo') k.analisar!++; else k[qualificado ? 'qualificados' : 'descartados']++; if (!l.telefone && !l.whatsapp) k.semTelefone++;
       }
-      poeExecucao({ ...e, situacao: 'concluida', fim: x.agora, contagem: k, leads: ids, fontes: [...new Set(c.fontes)].slice(0, 200), recusados: c.recusados.slice(0, 100) });
+      poeExecucao({ ...e, situacao: 'concluida', fim: x.agora, contagem: k, leads: ids, fontes: [...new Set(c.fontes)].slice(0, 200), recusados: c.recusados.slice(0, 100), locais: c.locais ?? [], vistos: (c.vistos ?? []).slice(0, 400) });
       ap.registra('rotina.concluida', `Pesquisa diária concluída: ${nomeComercial(e.agente)}, ${k.novos} novos, ${k.qualificados} qualificados`, { agente: e.agente }); return e.id;
     }
     case 'falharRotina': { const e = acharExecucao(c.execucao), erro = longo(c.erro, 'Erro').slice(0, 1000) || 'Falha sem detalhe.'; poeExecucao({ ...e, situacao: 'falha', fim: x.agora, erro }); ap.registra('rotina.falhou', `Pesquisa diária falhou: ${nomeComercial(e.agente)}. ${erro}`, { agente: e.agente }); return e.id; }
