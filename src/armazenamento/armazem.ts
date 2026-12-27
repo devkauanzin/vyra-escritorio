@@ -3,7 +3,7 @@ import { aplicar, ErroOperacao, operacaoVazia, type Comando, type Operacao } fro
 import { validar } from './validar';
 
 export const CHAVE = 'vyra:operacao:v2'; export const CHAVE_V1 = 'vyra:operacao:v1'; const PEDIDOS_ANTIGOS = 'vyra:pedidos:v1';
-/** Cópia do que está no servidor. Só existe com a conta aberta, e os dados deste aparelho (CHAVE) nunca são tocados por ela. */
+/** Cópia do que está no servidor. Só existe depois do primeiro contato, e os dados deste aparelho (CHAVE) nunca são tocados por ela. */
 export const CHAVE_NUVEM = 'vyra:nuvem:v1';
 export type Resultado = { ok: true; id: string } | { ok: false; erro: string };
 export type Aviso = 'nao-guarda' | 'dados-invalidos' | null;
@@ -14,7 +14,7 @@ interface Nuvem { revisao: string; fila: Pedido[] }
 export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /**
- * Guarda a operação neste aparelho e avisa a tela. Com a conta aberta, guarda também a fila
+ * Guarda a operação neste aparelho e avisa a tela. Com o servidor, guarda também a fila
  * do que ainda não chegou ao servidor: a tela só usa ler, assinar, escutar e executar.
  */
 export class Armazem {
@@ -51,8 +51,6 @@ export class Armazem {
     }
     this.nuvem = { revisao, fila }; this.op = o; this.grava(); this.avisa();
   }
-  /** Fecha a conta neste aparelho e volta aos dados que já eram dele. */
-  sairDaNuvem() { if (!this.nuvem) return; this.nuvem = null; this.bruto = null; try { this.disco?.removeItem?.(CHAVE_NUVEM); } catch { /* sem acesso */ } this.op = operacaoVazia(this.agora()); const t = this.leDisco(); if (t !== null) this.abrir(t); this.avisa(); }
 
   copia = () => JSON.stringify(this.op, null, 1);
   /** Substitui tudo pelo conteúdo de uma cópia. Se ela não for válida, nada muda. */

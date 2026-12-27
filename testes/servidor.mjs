@@ -5,8 +5,8 @@ const porta = Number(process.argv[2] ?? 4173), ligado = process.argv[3] !== 'sem
 const v = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } }), m = (x) => v.ssrLoadModule(x);
 const [{ criarApi }, { depositoMemoria }, { criarPesquisador }, { redeFalsa }] = await Promise.all(['/servidor/api.ts', '/servidor/deposito.ts', '/servidor/pesquisa/pesquisador.ts', '/testes/falsos.ts'].map(m));
 let falha = false; const pesquisa = criarPesquisador(redeFalsa(), { pausa: 0 }), dep = depositoMemoria();
-const api = criarApi({ senha: 'senha-so-de-teste', segredoDoRelogio: 'segredo-so-de-teste', producao: true, deposito: ligado ? dep : null, pesquisador: { pesquisar: async (...a) => { await new Promise((ok) => setTimeout(ok, 1500)); if (falha) throw new Error('o mapa não respondeu'); return pesquisa.pesquisar(...a); } } });
-const portas = { entrar: api.entrar, estado: api.estado, pesquisar: api.pesquisar, 'rotina-vyra': api.rotina('vyra-prospect'), 'rotina-studio': api.rotina('vyra-studio-prospect') };
+const api = criarApi({ segredoDoRelogio: 'segredo-so-de-teste', producao: true, deposito: ligado ? dep : null, pesquisador: { pesquisar: async (...a) => { await new Promise((ok) => setTimeout(ok, 1500)); if (falha) throw new Error('o mapa não respondeu'); return pesquisa.pesquisar(...a); } } });
+const portas = { estado: api.estado, pesquisar: api.pesquisar, 'rotina-vyra': api.rotina('vyra-prospect'), 'rotina-studio': api.rotina('vyra-studio-prospect') };
 const cab = Object.fromEntries(JSON.parse(await readFile('vercel.json', 'utf8')).headers[0].headers.map((h) => [h.key, h.value])), tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 http(async (q, s) => {
   const u = new URL(q.url, `http://localhost:${porta}`);

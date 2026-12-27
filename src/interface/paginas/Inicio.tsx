@@ -23,7 +23,7 @@ export function Inicio({ o, titulo }: { o: Operacao; titulo: T }) {
         <li><button onClick={() => ir('conversas')}><span className="cresce"><b>Central de Conversas</b><small>Mensagens e missões dos agentes comerciais.</small></span></button></li>
         <li><button onClick={() => ir('entregas')}><span className="cresce"><b>Caixa de Entregas</b><small>Resultados e relatórios comerciais.</small></span></button></li>
         <li><button onClick={() => ir('historico')}><span className="cresce"><b>Histórico</b><small>Tudo que foi feito, e a cópia de segurança.</small></span></button></li>
-        <li><button onClick={() => ir('conta')}><span className="cresce"><b>Conta e sincronização</b><small>{conta.estado === 'aberta' ? 'Aberta neste aparelho.' : conta.estado === 'fechada' ? 'Entre para ver os leads e sincronizar.' : 'Os dados ficam só neste aparelho.'}</small></span></button></li>
+        <li><button onClick={() => ir('conta')}><span className="cresce"><b>Sincronização</b><small>{conta.estado === 'aberta' ? 'Os mesmos dados em todos os aparelhos.' : 'Os dados ficam só neste aparelho.'}</small></span></button></li>
       </ul>
       {ios && <p className="nota">Para instalar no iPhone, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>}
     </>

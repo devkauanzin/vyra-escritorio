@@ -82,14 +82,14 @@ Ainda não existe: a fila que executa as tarefas do plano em sequência, a retom
 
 ## Dados
 
-Com a conta aberta, ficam no servidor, com uma cópia em `vyra:nuvem:v1`. Sem ela, ficam no `localStorage`, em `vyra:operacao:v2`, que a conta nunca altera. Os dados da versão 1 são convertidos na primeira abertura, e a chave antiga fica intacta. Se a versão anterior voltar ao ar, ela reabre os dados antigos, sem o que foi feito depois. Antes de cada comando o armazém relê o disco, então duas abas não se sobrescrevem. Dados ilegíveis são separados em outra chave, nunca apagados. Os pedidos da versão anterior viram solicitações do MANAGER, e a chave antiga é mantida.
+Com internet, ficam no servidor, com uma cópia em `vyra:nuvem:v1`. Sem ela, ficam no `localStorage`, em `vyra:operacao:v2`, que o servidor nunca altera. Os dados da versão 1 são convertidos na primeira abertura, e a chave antiga fica intacta. Se a versão anterior voltar ao ar, ela reabre os dados antigos, sem o que foi feito depois. Antes de cada comando o armazém relê o disco, então duas abas não se sobrescrevem. Dados ilegíveis são separados em outra chave, nunca apagados. Os pedidos da versão anterior viram solicitações do MANAGER, e a chave antiga é mantida.
 
 ## Segurança
 
 - Nenhuma chave de API no código. `ProvedorIA` deve chamar o servidor da VYRA, que guarda a chave.
 - Nenhum comando livre: integrações são uma lista fechada por tipo de ação.
 - A política de conteúdo do `vercel.json` só permite falar com o próprio endereço.
-- **Acesso:** sem servidor configurado não há login, e os dados ficam no aparelho. Com ele, só entra quem tem a senha, e autoria e horário são conferidos no servidor.
+- **Acesso:** não há login, por decisão do dono. Quem tem o link vê e muda os dados. O servidor recusa chamadas de outros sites, valida cada comando, e a rotina do relógio exige um segredo.
 
 ## Servidor
 
@@ -97,7 +97,6 @@ Funções da Vercel em `api/`, que só apontam para `servidor/`. O build junta t
 
 | Porta | O que faz |
 |---|---|
-| `entrar` | Confere a senha e cria um cookie assinado, válido por 180 dias |
 | `estado` | Lê e recebe comandos do aparelho |
 | `pesquisar` | Pesquisa pedida pela pessoa |
 | `rotina-vyra`, `rotina-studio` | Chamadas pelo relógio, com segredo |

@@ -5,7 +5,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["gru1"],
-  "functions": { "api/rotina-*.js": { "maxDuration": 300 }, "api/pesquisar.js": { "maxDuration": 300 }, "api/e*.js": { "maxDuration": 30 } },
+  "functions": { "api/rotina-*.js": { "maxDuration": 300 }, "api/pesquisar.js": { "maxDuration": 300 }, "api/estado.js": { "maxDuration": 30 } },
   "schedules": {
     "pesquisa-vyra": { "schedule": "0,20,40 7 * * *", "timezone": "America/Sao_Paulo", "path": "/api/rotina-vyra", "requestMethod": "GET" },
     "pesquisa-studio": { "schedule": "0,20,40 7 * * *", "timezone": "America/Sao_Paulo", "path": "/api/rotina-studio", "requestMethod": "GET" }

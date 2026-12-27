@@ -32,7 +32,6 @@ Vercel Blob privado, em São Paulo. Um arquivo por agente comercial e um para o 
 
 | Nome | Para quê |
 |---|---|
-| `VYRA_SENHA` | Senha de entrada, com 12 caracteres ou mais. Trocar derruba todas as entradas |
 | `CRON_SECRET` | Prova que a chamada veio do relógio. 16 caracteres ou mais |
 | `BLOB_READ_WRITE_TOKEN` | Criada pela Vercel junto com o banco |
 

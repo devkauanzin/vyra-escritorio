@@ -5,15 +5,15 @@ import { armazem } from './dados';
 
 /**
  * Conversa com o servidor da VYRA. Sem servidor configurado, o aplicativo segue guardando só neste aparelho.
- * "local": sem servidor. "fechada": há servidor, falta entrar. "aberta": sincronizando.
+ * "local": sem servidor. "aberta": sincronizando.
  */
-export interface Conta { estado: 'verificando' | 'local' | 'fechada' | 'aberta'; /** O relógio das 7h está ligado. */ relogio: boolean; ocupada: boolean; ultima: number | null; erro: string; pesquisando: ComercialId | null }
+export interface Conta { estado: 'verificando' | 'local' | 'aberta'; /** O relógio das 7h está ligado. */ relogio: boolean; ocupada: boolean; ultima: number | null; erro: string; pesquisando: ComercialId | null }
 let conta: Conta = { estado: 'verificando', relogio: false, ocupada: false, ultima: null, erro: '', pesquisando: null }, tentou = 0, envio: ReturnType<typeof setTimeout> | undefined, fila: Promise<unknown> = Promise.resolve();
 const ouvintes = new Set<() => void>(), muda = (x: Partial<Conta>) => { conta = { ...conta, ...x }; ouvintes.forEach((f) => f()); };
 export const useConta = () => useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => conta);
 
 const FORA = 'Sem contato com o servidor. O que você fizer fica guardado aqui e vai quando a conexão voltar.', LOTE = 60, RELEITURA = 120_000;
-interface Volta { configurada?: boolean; entrar?: boolean; relogio?: boolean; revisao?: string; operacao?: unknown; recusados?: { erro: string }[]; erro?: string; ok?: boolean; resultado?: string }
+interface Volta { configurada?: boolean; relogio?: boolean; revisao?: string; operacao?: unknown; recusados?: { erro: string }[]; erro?: string; ok?: boolean; resultado?: string }
 async function chama(porta: string, corpo: object, keepalive = false): Promise<Volta> {
   let r: Response; try { r = await fetch(`/api/${porta}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), keepalive }); } catch { throw new Error(FORA); }
   let x: Volta | null = null; try { x = await r.json(); } catch { /* não é a nossa API */ } if (!x) { if (r.status === 404) return { configurada: false }; throw new Error(FORA); } if (x.erro && !r.ok) throw new Error(x.erro); return x;
@@ -23,7 +23,6 @@ const emOrdem = <X,>(f: () => Promise<X>): Promise<X> => { const p = fila.then(f
 
 function aceita(x: Volta, enviados: string[] = []): boolean {
   if (x.configurada === false) { muda({ estado: armazem.naNuvem() ? 'aberta' : 'local', erro: armazem.naNuvem() ? FORA : '' }); return false; }
-  if (x.entrar) { muda({ estado: 'fechada', erro: armazem.naNuvem() ? 'A sua entrada venceu. Entre de novo para continuar sincronizando.' : '' }); return false; }
   armazem.receber(x.revisao!, x.operacao, enviados); const n = x.recusados?.length ?? 0;
   muda({ estado: 'aberta', relogio: !!x.relogio, ultima: Date.now(), erro: n ? `${n === 1 ? 'Uma mudança não foi aceita' : `${n} mudanças não foram aceitas`}: ${x.recusados![0].erro}` : '' }); return true;
 }
@@ -31,19 +30,17 @@ function aceita(x: Volta, enviados: string[] = []): boolean {
 async function atualiza() {
   tentou = Date.now(); muda({ ocupada: true });
   try {
-    if (!armazem.naNuvem()) { const meus = armazem.ler(); if (!aceita(await chama('estado', { acao: 'ler' }))) return; if (meus.registros.length) aceita(await chama('estado', { acao: 'trazer', operacao: meus })); return; }
+    if (!armazem.naNuvem()) { const meus = armazem.ler(); aceita(await chama('estado', meus.registros.length ? { acao: 'trazer', operacao: meus } : { acao: 'ler' })); return; } // num pedido só: ou soma tudo, ou tenta de novo na próxima vez
     do { const l = armazem.pendentes().slice(0, LOTE); if (!aceita(await chama('estado', l.length ? { acao: 'enviar', pedidos: l, revisao: armazem.revisao() } : { acao: 'ler', revisao: armazem.revisao() }), l.map((p) => p.chave))) return; } while (armazem.pendentes().length);
-  } catch (e) { muda({ estado: armazem.naNuvem() ? 'aberta' : conta.estado === 'verificando' ? 'local' : conta.estado, erro: armazem.naNuvem() || conta.estado === 'fechada' ? (e as Error).message : '' }); } finally { muda({ ocupada: false }); }
+  } catch (e) { muda({ estado: armazem.naNuvem() ? 'aberta' : conta.estado === 'verificando' ? 'local' : conta.estado, erro: armazem.naNuvem() ? (e as Error).message : '' }); } finally { muda({ ocupada: false }); }
 }
 export const sincronizar = () => emOrdem(atualiza);
-export async function entrar(senha: string): Promise<string> { try { const r = await chama('entrar', { senha }); if (!r.ok) return r.erro ?? FORA; } catch (e) { return (e as Error).message; } await sincronizar(); return conta.erro; }
-export async function sair() { await sincronizar(); if (armazem.pendentes().length) return 'Há mudanças que ainda não chegaram ao servidor. Conecte à internet antes de sair, para não perder nada.'; try { await chama('entrar', { sair: true }); } catch (e) { return (e as Error).message; } armazem.sairDaNuvem(); muda({ estado: 'fechada', erro: '', ultima: null, relogio: false }); return ''; }
 /** Restaurar com a conta aberta soma: o que já está no servidor não é apagado. */
 export const somarCopia = (texto: string): Promise<string> => emOrdem(async () => { let o = null; try { o = validar(JSON.parse(texto)); } catch { /* tratado abaixo */ } if (!o) return 'Este arquivo não é uma cópia válida da VYRA. Nada foi alterado.'; try { aceita(await chama('estado', { acao: 'trazer', operacao: o })); return ''; } catch (e) { return (e as Error).message; } });
 /** Pede uma pesquisa agora. Ela roda no servidor e continua mesmo se esta tela fechar. */
 export async function pesquisar(agente: ComercialId): Promise<string> {
   muda({ pesquisando: agente, erro: '' }); let r = ''; const olha = setTimeout(sincronizar, 5000);
-  try { const x = await chama('pesquisar', { agente }); r = x.entrar ? 'Entre de novo para pesquisar.' : x.resultado === 'concluida' ? 'Pesquisa concluída.' : `A pesquisa não foi concluída. ${x.resultado ?? ''}`; } catch (e) { r = (e as Error).message === FORA ? 'A conexão caiu. A pesquisa pode ter continuado no servidor: atualize em alguns minutos.' : (e as Error).message; }
+  try { const x = await chama('pesquisar', { agente }); r = x.resultado === 'concluida' ? 'Pesquisa concluída.' : `A pesquisa não foi concluída. ${x.resultado ?? ''}`; } catch (e) { r = (e as Error).message === FORA ? 'A conexão caiu. A pesquisa pode ter continuado no servidor: atualize em alguns minutos.' : (e as Error).message; }
   clearTimeout(olha); await sincronizar(); muda({ pesquisando: null }); return r;
 }
 export function ligarNuvem() {
