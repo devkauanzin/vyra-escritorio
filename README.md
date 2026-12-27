@@ -17,9 +17,7 @@ npm run verificar  # percorre o aplicativo em iPhone e computador (com o preview
 
 ## Publicação
 
-Cada mudança na versão principal é testada e publicada no GitHub Pages por `.github/workflows/publicar.yml`. É preciso ligar uma vez: Settings, Pages, Source, GitHub Actions.
-
-Endereço: https://devkauanzin.github.io/vyra-escritorio/
+A Vercel publica cada mudança da versão principal, com HTTPS, conforme `vercel.json`. O GitHub só testa o projeto (`.github/workflows/testar.yml`).
 
 ## O que existe nesta etapa
 

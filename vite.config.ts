@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
@@ -15,6 +16,7 @@ export default defineConfig({
       closeBundle() {
         const sw = 'dist/sw.js';
         writeFileSync(sw, readFileSync(sw, 'utf8').replace('__VERSAO__', versao));
+        writeFileSync('dist/modelos/escritorio.gzip', gzipSync(readFileSync('dist/modelos/escritorio.bin'), { level: 9 }));
       },
     },
   ],

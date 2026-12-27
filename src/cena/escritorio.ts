@@ -148,15 +148,15 @@ export class Escritorio {
     this.lentos = real > 45 && real < 500 ? this.lentos + 1 : Math.max(0, this.lentos - 0.5); if (this.lentos > 40 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.35); this.lentos = 0; this.r.setPixelRatio(this.dpr); }
   };
   private posicionar() {
-    const v = new THREE.Vector3(), w = this.no.clientWidth, h = this.no.clientHeight, postos: { el: HTMLElement; x: number; y: number; l: number }[] = [];
+    const v = new THREE.Vector3(), w = this.no.clientWidth, h = this.no.clientHeight, util = w - this.margens.dir, postos: { el: HTMLElement; x: number; y: number; l: number }[] = [];
     for (const [k, el] of this.rotulos) {
-      const [tipo, id] = k.split(':'); if (tipo === 'pessoa') { const p = this.pessoas.get(id); if (!p) continue; v.copy(p.cabeca); v.y += 0.17; } else { if (!ANCORAS[id]) continue; const a = ANCORAS[id]; v.set(a[0], w < 600 && id !== 'diretoria' ? 0.75 : 1.75, a[1]); }
+      const [tipo, id] = k.split(':'); if (tipo === 'pessoa') { const p = this.pessoas.get(id); if (!p) continue; v.copy(p.cabeca); v.y += 0.17; } else { if (!ANCORAS[id]) continue; const a = ANCORAS[id]; v.set(a[0], util < 600 && id !== 'diretoria' ? 0.75 : 1.75, a[1]); }
       v.project(this.cam); let l = this.larguras.get(el); if (!l) this.larguras.set(el, (l = el.offsetWidth || 90));
       postos.push({ el, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, l });
     }
     // rótulos que se tocam são afastados pelo lado mais curto
     for (let k = 0; k < 10; k++) for (let i = 0; i < postos.length; i++) for (let j = i + 1; j < postos.length; j++) {
-      const a = postos[i], c = postos[j], sx = (a.l + c.l) / 2 + 6 - Math.abs(a.x - c.x), sy = (w < 600 ? 31 : 36) - Math.abs(a.y - c.y); if (sx <= 0 || sy <= 0) continue;
+      const a = postos[i], c = postos[j], sx = (a.l + c.l) / 2 + 6 - Math.abs(a.x - c.x), sy = (util < 600 ? 31 : 36) - Math.abs(a.y - c.y); if (sx <= 0 || sy <= 0) continue;
       if (sx < sy) { const d = (sx / 2) * (a.x < c.x ? -1 : 1); a.x += d; c.x -= d; } else { const d = (sy / 2) * (a.y < c.y ? -1 : 1); a.y += d; c.y -= d; }
     }
     for (const p of postos) { const m = p.l / 2 + 8; p.x = p.x > -m && p.x < w - this.margens.dir + m ? Math.min(Math.max(p.x, m), w - this.margens.dir - m) : p.x; p.el.style.transform = `translate(-50%,-100%) translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }

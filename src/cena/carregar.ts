@@ -15,10 +15,13 @@ const v = `?v=${__VERSAO__}`;
 export const caminho = (n: string) => `./modelos/${n}${v}`;
 
 export async function baixar(progresso: (p: number) => void, sinal: AbortSignal): Promise<{ m: Modelo; b: ArrayBuffer }> {
+  // a versão publicada tem o modelo comprimido (metade do tamanho); aparelhos antigos usam o original
+  const zip = import.meta.env.PROD && 'DecompressionStream' in window && 'body' in Response.prototype;
   const pega = async (n: string) => { const r = await fetch(caminho(n), { signal: sinal }); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r; };
-  const [j, r] = await Promise.all([pega('escritorio.json').then((x) => x.json() as Promise<Modelo & { bytes: number }>), pega('escritorio.bin')]);
+  const [j, r] = await Promise.all([pega('escritorio.json').then((x) => x.json() as Promise<Modelo & { bytes: number }>), pega(zip ? 'escritorio.gzip' : 'escritorio.bin')]);
   if (!r.body) return { m: j, b: await r.arrayBuffer() };
-  const total = j.bytes, saida = new Uint8Array(total), leitor = r.body.getReader(); let n = 0;
+  const fluxo = zip ? r.body.pipeThrough(new DecompressionStream('gzip')) : r.body;
+  const total = j.bytes, saida = new Uint8Array(total), leitor = fluxo.getReader(); let n = 0;
   for (;;) {
     const { done, value } = await leitor.read(); if (done) break;
     if (n + value.length > total) throw new Error('modelo com tamanho inesperado');
