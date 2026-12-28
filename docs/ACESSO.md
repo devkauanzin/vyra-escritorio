@@ -31,6 +31,12 @@ Abrir o link autoriza aquele aparelho por 180 dias. O endereço normal, sem a ch
 | Não sei quem está dentro | Remover todos os outros |
 | O link vazou | Trocar `VYRA_CHAVE` e publicar. Todos perdem o acesso |
 
+## Endereço de teste
+
+- Fica atrás do login da Vercel e usa uma `VYRA_CHAVE` própria, que vale só para aquele ramo.
+- Grava numa pasta separada (`teste-<versão>`). O código de teste nunca abre a pasta da produção.
+- A pesquisa traz só negócios inventados, e os tetos de gravação são menores, porque a cota é da conta inteira.
+
 ## Limitações
 
 1. **Quem tem o link entra.** Ele vale como uma chave de casa: não prova quem é a pessoa. O histórico mostra "Você" para qualquer aparelho autorizado.

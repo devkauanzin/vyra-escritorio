@@ -1,9 +1,9 @@
-import { Conflito, LimiteDoMes, type Deposito } from './cofre';
+import { Conflito, ehTeste, LimiteDoMes, type Deposito } from './cofre';
 
 export interface Uso { mes: string; gravacoes: number }
 export const mesDe = (em: number) => new Date(em).toISOString().slice(0, 7);
 /** Gravações por mês reservadas a cada parte nova. Com as bases atuais (até 1.400) e a lista da pesquisa, o total fica abaixo das 2.000 gratuitas. */
-export const TETOS = { pedidos: 300, pedidosAntigos: 30, memoria: 100, acesso: 50 };
+export const TETOS = ehTeste ? { pedidos: 100, pedidosAntigos: 10, memoria: 40, acesso: 20 } : { pedidos: 300, pedidosAntigos: 30, memoria: 100, acesso: 50 };
 
 /** Um arquivo com controle de conflito: lê, muda e grava. Se alguém gravou no meio, refaz com os dados novos. */
 export class Documento<T extends { versao: 1; uso: Uso }> {

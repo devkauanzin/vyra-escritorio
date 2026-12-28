@@ -14,7 +14,9 @@ interface Arquivo { versao: 1; parte: Parte; /** Pedidos já atendidos: reenviar
 type Lidos = Partial<Record<BaseId, { arquivo: Arquivo; marca: string }>>;
 
 /** O plano gratuito dá 2.000 gravações por mês e bloqueia por 30 dias se passar. Paramos antes; a rotina tem folga própria. O resto fica para o MANAGER, a memória e o acesso (TETOS, em guarda.ts). */
-export const LIMITE = { pessoa: 1000, rotina: 1400 }, LOTE = 60; // o aparelho envia no máximo isto por vez
+/** Num endereço de teste os tetos são bem menores, porque a cota da conta é a mesma da produção. */
+export const ehTeste = process.env.VERCEL_ENV === 'preview';
+export const LIMITE = ehTeste ? { pessoa: 120, rotina: 150 } : { pessoa: 1000, rotina: 1400 }, LOTE = 60; // o aparelho envia no máximo isto por vez
 const nome = (b: BaseId) => `${b}.json`, igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export class CofreServidor {
