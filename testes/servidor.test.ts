@@ -8,13 +8,16 @@ import { criarApi } from '../servidor/api';
 import { CofreServidor, Conflito, LIMITE } from '../servidor/cofre';
 import { depositoMemoria, marcaForte } from '../servidor/deposito';
 import { criarPesquisador } from '../servidor/pesquisa/pesquisador';
-import { DIA, OITO, redeFalsa } from './falsos';
+import { escolherCerebro, lerTetos } from '../servidor/ia/provedor';
+import { CHAVE_TESTE, DIA, entrar, OITO, redeFalsa } from './falsos';
 
 const CRON = 'segredo-so-de-teste', VP = 'vyra-prospect', SP = 'vyra-studio-prospect';
-let agora: number, dep: ReturnType<typeof depositoMemoria>, pesquisador: Pesquisador, api: ReturnType<typeof criarApi>, ip = 0;
-beforeEach(() => { agora = OITO; dep = depositoMemoria(); pesquisador = criarPesquisador(redeFalsa(), { agora: () => agora, pausa: 0 }); api = nova(); ip++; });
-const nova = (x: object = {}) => criarApi({ segredoDoRelogio: CRON, producao: true, deposito: dep, pesquisador: { pesquisar: (...a) => pesquisador.pesquisar(...a) }, agora: () => agora, ...x });
-const pede = (corpo: unknown, h: Record<string, string> = {}) => new Request('https://vyra.teste/api/x', { method: 'POST', body: JSON.stringify(corpo), headers: { origin: 'https://vyra.teste', 'x-forwarded-for': `10.0.0.${ip}`, ...h } });
+let agora: number, dep: ReturnType<typeof depositoMemoria>, pesquisador: Pesquisador, api: ReturnType<typeof criarApi>, ip = 0, cookie = '';
+// a sessão é guardada fora do banco do teste, para as conferências de "nada foi gravado" continuarem valendo
+beforeEach(async () => { agora = OITO; dep = depositoMemoria(); pesquisador = criarPesquisador(redeFalsa(), { agora: () => agora, pausa: 0 }); api = nova(); ip++; cookie = await entrar(api.chave); acesso = dep.m.get('acesso.json')!; dep.m.delete('acesso.json'); const ler = dep.ler; dep.ler = async (n) => (n === 'acesso.json' ? acesso : ler(n)); });
+let acesso: { texto: string; marca: string };
+const nova = (x: object = {}) => criarApi({ segredoDoRelogio: CRON, producao: true, deposito: dep, pesquisador: { pesquisar: (...a) => pesquisador.pesquisar(...a) }, agora: () => agora, chave: CHAVE_TESTE, ia: escolherCerebro({}), tetos: lerTetos({}), ...x });
+const pede = (corpo: unknown, h: Record<string, string> = {}) => new Request('https://vyra.teste/api/x', { method: 'POST', body: JSON.stringify(corpo), headers: { origin: 'https://vyra.teste', 'x-forwarded-for': `10.0.0.${ip}`, cookie, ...h } });
 const relogio = (id: typeof VP | typeof SP, chave = CRON) => api.rotina(id)(new Request('https://vyra.teste/api/r', { headers: { authorization: `Bearer ${chave}` } }));
 const tudo = () => new CofreServidor(dep, () => agora).ler(), arquivo = (n: string) => dep.m.get(`${n}.json`)?.texto ?? '';
 
@@ -27,7 +30,7 @@ function aparelho() {
 const LEAD = { nome: 'Negócio de teste', segmento: '', cidade: 'Santos', estado: 'SP', site: '', instagram: '', telefone: '(13) 3000-0000', email: '', necessidade: '', justificativa: 'j', mensagem: 'Olá', observacoes: '', origem: 'indicacao', fonte: 'Pessoa de teste', missao: null } as const;
 
 describe('acesso', () => {
-  it('abre pelo link, sem senha nem login', async () => { const r = await api.estado(pede({ acao: 'ler' })); expect(r.headers.get('set-cookie')).toBeNull(); expect((await r.json()).operacao.leads).toEqual([]); });
+  it('abre com a sessão do aparelho, sem senha nem login', async () => { const r = await api.estado(pede({ acao: 'ler' })); expect(r.headers.get('set-cookie')).toBeNull(); expect((await r.json()).operacao.leads).toEqual([]); });
   it('recusa outra origem, e só o relógio chama a rotina', async () => {
     for (const f of [api.estado, api.pesquisar]) { expect((await f(pede({}, { origin: 'https://outro.site' }))).status).toBe(403); expect((await f(new Request('https://vyra.teste/api/x', { method: 'POST', body: '{}' }))).status).toBe(403); }
     expect((await relogio(VP, 'errado')).status).toBe(401); expect((await nova({ segredoDoRelogio: undefined }).rotina(VP)(new Request('https://a.b', { headers: { authorization: 'Bearer undefined' } }))).status).toBe(401); expect(dep.m.size).toBe(0);
@@ -83,6 +86,12 @@ describe('aparelhos', () => {
   });
   it('o aparelho não consegue agir como sistema nem mandar lixo', async () => {
     const p = (comando: object) => api.estado(pede({ acao: 'enviar', pedidos: [{ chave: 'chave12345', em: agora, ids: [], comando }] })); expect((await (await p({ tipo: 'iniciarRotina', agente: VP })).json()).recusados).toHaveLength(1); expect((await (await p({ tipo: 'criarLead', agente: VP })).json()).recusados).toHaveLength(1); expect((await (await p({ tipo: 'naoexiste' })).json()).recusados).toHaveLength(1); expect((await api.estado(pede({ acao: 'enviar', pedidos: [{}] }))).status).toBe(400); expect(dep.m.size).toBe(0);
+  });
+});
+describe('aparelho sem acesso', () => {
+  it('perde a cópia dos dados, guarda o que falta enviar e se recupera ao voltar', async () => {
+    const a = aparelho(); await relogio(VP); await a.troca(); a.a.executar({ tipo: 'enviarMensagem', agente: VP, texto: 'ainda não enviada' }); a.a.trancar(); expect(a.a.trancado()).toBe(true); expect(a.a.ler().leads).toEqual([]); expect([...a.m.values()].join()).not.toContain('Belmonte'); expect(a.a.pendentes()).toHaveLength(1);
+    await a.troca(); expect(a.a.trancado()).toBe(false); expect(a.a.ler().leads.length).toBeGreaterThan(0); expect(a.a.ler().mensagens.map((m) => m.texto)).toEqual(['ainda não enviada']);
   });
 });
 describe('guarda', () => {

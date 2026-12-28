@@ -13,8 +13,8 @@ export class LimiteDoMes extends Error {}
 interface Arquivo { versao: 1; parte: Parte; /** Pedidos já atendidos: reenviar não repete. */ feitos: string[]; uso: { mes: string; gravacoes: number } }
 type Lidos = Partial<Record<BaseId, { arquivo: Arquivo; marca: string }>>;
 
-/** O plano gratuito dá 2.000 gravações por mês e bloqueia por 30 dias se passar. Paramos antes; a rotina tem folga própria. */
-export const LIMITE = { pessoa: 1500, rotina: 1900 }, LOTE = 60; // o aparelho envia no máximo isto por vez
+/** O plano gratuito dá 2.000 gravações por mês e bloqueia por 30 dias se passar. Paramos antes; a rotina tem folga própria. O resto fica para o MANAGER, a memória e o acesso (TETOS, em guarda.ts). */
+export const LIMITE = { pessoa: 1000, rotina: 1400 }, LOTE = 60; // o aparelho envia no máximo isto por vez
 const nome = (b: BaseId) => `${b}.json`, igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export class CofreServidor {

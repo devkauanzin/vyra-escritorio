@@ -25,7 +25,7 @@ Vercel Blob privado, em São Paulo. Um arquivo por agente comercial e um para o 
 
 - Cada gravação confere se alguém gravou antes. Se sim, refaz sobre os dados novos.
 - Cada comando do aparelho tem uma chave: reenviar não repete.
-- O plano gratuito dá 2.000 gravações por mês e bloqueia por 30 dias se passar. O servidor para em 1.500 para as telas e em 1.900 para a rotina.
+- O plano gratuito dá 2.000 gravações por mês e bloqueia por 30 dias se passar. O servidor para em 1.000 para as telas e em 1.400 para a rotina. O resto é do MANAGER, da memória e do acesso (`docs/CENTRAL_DE_COMANDO.md`).
 - Versões de teste usam outra pasta, apagada a cada nova versão de teste.
 
 ## Variáveis na Vercel

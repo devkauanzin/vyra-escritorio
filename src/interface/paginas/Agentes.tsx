@@ -28,7 +28,7 @@ export function VerAgente({ o, id, titulo }: { o: Operacao; id: AgenteId; titulo
     <>
       <Voltar para={a.setor} texto={setor(a.setor).nome} />
       <h1 ref={titulo} tabIndex={-1}>{a.nome}</h1><p className="descricao">{a.especialidade}. {a.descricao}</p>
-      {id === 'manager' && <><Solicitar /><Coordenacao o={o} /></>}{ehComercial(id) && <><PerfilComercial o={o} id={id} /><Pesquisa o={o} id={id} /></>}
+      {id === 'manager' && <><button className="botao vazado largo" onClick={() => ir('central')}>Abrir a Central de Comando</button><Solicitar /><Coordenacao o={o} /></>}{ehComercial(id) && <><PerfilComercial o={o} id={id} /><Pesquisa o={o} id={id} /></>}
       <dl className="ficha">
         <div><dt>IA</dt><dd>{liga ? 'Conectada' : 'Não conectada'}</dd></div>
         <div><dt>Status</dt><dd><Sinal e={gestual(o, id)} />{pesquisando(o, id) ? 'Pesquisando agora' : STATUS_AGENTE[s.status]}</dd></div>

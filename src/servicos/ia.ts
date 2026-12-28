@@ -1,3 +1,4 @@
+import type { Consumo, Entendimento, Passo } from '../dominio/pedidos';
 import type { Agente, AgenteId } from '../dominio/agentes';
 import type { AcaoSensivel } from '../dominio/aprovacoes';
 import type { ComercialId, EntregaMissao, indicadores, Lead, Mensagem } from '../dominio/comercial';
@@ -29,3 +30,22 @@ export type Conexoes = ReadonlyMap<AgenteId, ProvedorIA>;
 
 /** Fase 1: nenhum agente está conectado. É esta lista que a tela consulta para dizer a verdade. */
 export const CONEXOES: Conexoes = new Map();
+
+/** O que o MANAGER e os agentes recebem na execução pelo servidor. */
+export interface ContextoIA { pedido: string; respostas: string[]; cliente: string; projeto: { nome: string; descricao: string; briefing: string } | null; entendimento: Entendimento | null; memoria: { titulo: string; conteudo: string; camada: string }[] }
+export interface RetornoIA { valor: unknown; consumo: Consumo }
+/**
+ * Contrato da IA do MANAGER. O orquestrador só conhece isto: trocar de provedor não muda o fluxo.
+ * Todo retorno é "unknown" de propósito e passa por conferência antes de valer.
+ */
+export interface Cerebro {
+  id: string; /** Verdadeiro quando não existe modelo de IA por trás. */ simulado: boolean;
+  /** Maior custo possível de uma chamada, em dólares. É reservado antes de chamar. */ custoMaximo: number;
+  entender(c: ContextoIA, s: AbortSignal): Promise<RetornoIA>;
+  planejar(c: ContextoIA, equipe: Agente[], s: AbortSignal): Promise<RetornoIA>;
+  trabalhar(c: ContextoIA, a: Agente, passo: Passo, anteriores: Passo[], s: AbortSignal): Promise<RetornoIA>;
+  revisar(c: ContextoIA, passos: Passo[], s: AbortSignal): Promise<RetornoIA>;
+  juntar(c: ContextoIA, passos: Passo[], s: AbortSignal): Promise<RetornoIA>;
+}
+/** Falha que pode passar sozinha: rede, limite por minuto, provedor ocupado. */
+export class FalhaPassageira extends Error {}

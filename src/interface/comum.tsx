@@ -12,7 +12,7 @@ const FORMAS: Record<string, ReactNode> = {
   losango: <path d="M8 2.2 13.8 8 8 13.8 2.2 8z" fill="currentColor" stroke="none" />, xis: <path d="m4 4 8 8m0-8-8 8" />, certo: <path d="m3 8.5 3.4 3.4L13 4.8" />, traco: <path d="M3.5 8h9" />,
 };
 /** Estados por forma, não por cor: a marca é preta e branca. */
-const Forma = ({ f }: { f: string }) => <svg className={`sinal ${f === 'traco' ? 'apagado' : ''}`} viewBox="0 0 16 16" aria-hidden="true">{FORMAS[f]}</svg>;
+export const Forma = ({ f }: { f: string }) => <svg className={`sinal ${f === 'traco' ? 'apagado' : ''}`} viewBox="0 0 16 16" aria-hidden="true">{FORMAS[f]}</svg>;
 const DO_AGENTE: Record<Gestual, string> = { desconectado: 'traco', IDLE: 'vazio', WORKING: 'cheio', WAITING_APPROVAL: 'losango', COMPLETED: 'certo', ERROR: 'xis' };
 const DA_TAREFA: Record<StatusTarefa, string> = { pendente: 'vazio', andamento: 'metade', aprovacao: 'losango', concluida: 'certo', erro: 'xis', cancelada: 'traco' };
 export const Sinal = ({ e }: { e: Gestual }) => <Forma f={DO_AGENTE[e]} />;

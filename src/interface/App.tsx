@@ -10,21 +10,26 @@ import { Agentes, VerAgente, VerSetor } from './paginas/Agentes';
 import { ligarNuvem, useConta } from './nuvem';
 import { Aprovacoes } from './paginas/Aprovacoes';
 import { Conversa, Conversas, Leads, NovoLead, VerLead } from './paginas/Comercial';
+import { Fechado } from './paginas/Acesso';
 import { VerConta } from './paginas/Conta';
 import { Entregas, VerEntrega, VerExecucao } from './paginas/Entregas';
 import { Historico } from './paginas/Historico';
 import { Inicio } from './paginas/Inicio';
+import { Central, VerPedido } from './paginas/Manager';
+import { Memoria, NovaLembranca, VerLembranca } from './paginas/Memoria';
 import { NovoProjeto, Projetos, VerProjeto } from './paginas/Projetos';
 import { NovaTarefa, Tarefas, VerTarefa } from './paginas/Tarefas';
+import { esquecer } from './manager';
 import { alvoDoAgente, ir, lerRota, useEndereco, type Rota } from './rotas';
 
 export type T = React.RefObject<HTMLHeadingElement | null>;
 const Svg = ({ s, className }: { s: string; className?: string }) => <span className={className} aria-hidden="true" dangerouslySetInnerHTML={{ __html: s }} />;
-const ABAS: [string, string, Rota['p'][]][] = [['', 'Escritório', ['inicio', 'setor', 'historico', 'conta', 'conversas', 'conversa', 'entregas', 'entrega', 'leads', 'lead', 'novo-lead']], ['agentes', 'Agentes', ['agentes', 'agente']], ['tarefas', 'Tarefas', ['tarefas', 'tarefa', 'nova-tarefa']], ['projetos', 'Projetos', ['projetos', 'projeto', 'novo-projeto']], ['aprovacoes', 'Aprovações', ['aprovacoes']]];
+const ABAS: [string, string, Rota['p'][]][] = [['', 'Escritório', ['inicio', 'setor', 'historico', 'conta', 'conversas', 'conversa', 'entregas', 'entrega', 'leads', 'lead', 'novo-lead', 'central', 'pedido', 'memoria', 'lembranca', 'nova-lembranca']], ['agentes', 'Agentes', ['agentes', 'agente']], ['tarefas', 'Tarefas', ['tarefas', 'tarefa', 'nova-tarefa']], ['projetos', 'Projetos', ['projetos', 'projeto', 'novo-projeto']], ['aprovacoes', 'Aprovações', ['aprovacoes']]];
 
 function alvoDa(r: Rota, o: Operacao): Alvo {
   if (r.p === 'setor') return { sala: r.id, pessoa: null }; if (r.p === 'agente') return alvoDoAgente(r.id);
   if (r.p === 'conversa' || r.p === 'leads' || r.p === 'novo-lead') return alvoDoAgente(r.id); if (r.p === 'lead') { const l = o.leads.find((x) => x.id === r.id); return l ? alvoDoAgente(l.agente) : { sala: null, pessoa: null }; }
+  if (r.p === 'central' || r.p === 'pedido') return alvoDoAgente('manager');
   const a = r.p === 'tarefa' ? o.tarefas.find((t) => t.id === r.id)?.agente : null; return a ? alvoDoAgente(a) : { sala: null, pessoa: null };
 }
 function Pagina({ r, o, titulo }: { r: Rota; o: Operacao; titulo: T }) {
@@ -34,6 +39,7 @@ function Pagina({ r, o, titulo }: { r: Rota; o: Operacao; titulo: T }) {
     case 'tarefas': return <Tarefas {...c} />; case 'nova-tarefa': return <NovaTarefa {...c} />; case 'projetos': return <Projetos {...c} />; case 'novo-projeto': return <NovoProjeto titulo={titulo} />;
     case 'aprovacoes': return <Aprovacoes {...c} />; case 'historico': return <Historico {...c} />; case 'conta': return <VerConta {...c} />;
     case 'conversas': return <Conversas {...c} />; case 'conversa': return <Conversa {...c} id={r.id} />; case 'leads': return <Leads {...c} id={r.id} />; case 'novo-lead': return <NovoLead {...c} id={r.id} />; case 'entregas': return <Entregas {...c} />;
+    case 'central': return <Central {...c} />; case 'pedido': return <VerPedido {...c} id={r.id} />; case 'memoria': return <Memoria {...c} />; case 'nova-lembranca': return <NovaLembranca {...c} />; case 'lembranca': return <VerLembranca {...c} id={r.id} />;
     case 'lead': { const l = o.leads.find((x) => x.id === r.id); if (l) return <VerLead {...c} l={l} />; break; }
     case 'entrega': { const e = o.entregas.find((x) => x.id === r.id), x = o.execucoes.find((y) => y.id === r.id); if (e) return <VerEntrega {...c} e={e} />; if (x) return <VerExecucao {...c} e={x} />; break; }
     case 'tarefa': { const t = o.tarefas.find((x) => x.id === r.id); if (t) return <VerTarefa {...c} t={t} />; break; }
@@ -55,7 +61,7 @@ export function App() {
     } catch (x) { console.error(x); setCarga('erro'); }
     return () => { vivo = false; motor.current = null; e?.fechar(); };
   }, [tentativa]);
-  useEffect(ligarNuvem, []); const conta = useConta();
+  useEffect(ligarNuvem, []); const conta = useConta(), fechada = conta.estado === 'fechada'; useEffect(() => { if (fechada) esquecer(); }, [fechada]);
   useEffect(() => armazem.escutar((c) => { if (c.tipo === 'criarTarefa' && c.agente && c.agente !== 'manager') motor.current?.entregar(c.agente); }), []);
   useEffect(() => { motor.current?.gestos(gestos(o)); }, [o]);
   useEffect(() => { motor.current?.focar(alvo); }, [alvo]);
@@ -67,7 +73,7 @@ export function App() {
   }
   useLayoutEffect(() => { const x = new ResizeObserver(margens); x.observe(painel.current!); x.observe(palco.current!); return () => x.disconnect(); }, []);
   const rotulo = (k: string) => (el: HTMLElement | null) => { if (el) motor.current?.rotulos.set(k, el); else motor.current?.rotulos.delete(k); };
-  const aberto = carga === 'pronto', esperando = o.aprovacoes.filter((x) => x.situacao === 'pendente').length, curto = ['inicio', 'setor'].includes(rota.p);
+  const aberto = carga === 'pronto', esperando = fechada ? 0 : o.aprovacoes.filter((x) => x.situacao === 'pendente').length, curto = ['inicio', 'setor'].includes(rota.p);
 
   return (
     <div className={`app ${curto ? '' : 'trabalho'}`}>
@@ -80,11 +86,11 @@ export function App() {
       )}
       <header><button className="logo" onClick={() => ir('')} aria-label="VYRA, ver o escritório inteiro"><Svg s={vyra} /></button></header>
       <aside className="painel" ref={painel}>
-        <nav aria-label="Seções">{ABAS.map(([h, t, ps]) => <button key={t} aria-current={ps.includes(rota.p) ? 'page' : undefined} onClick={() => ir(h)}>{t}{h === 'aprovacoes' && esperando > 0 && <i>{esperando}<span className="oculto"> pendentes</span></i>}</button>)}</nav>
+        {!fechada && <nav aria-label="Seções">{ABAS.map(([h, t, ps]) => <button key={t} aria-current={ps.includes(rota.p) ? 'page' : undefined} onClick={() => ir(h)}>{t}{h === 'aprovacoes' && esperando > 0 && <i>{esperando}<span className="oculto"> pendentes</span></i>}</button>)}</nav>}
         <main className="rolagem">
           {armazem.aviso && <p className="falha" role="alert">{armazem.aviso === 'nao-guarda' ? 'Este navegador não está deixando guardar os dados. O que você fizer some ao fechar a página.' : 'Os dados guardados aqui não puderam ser lidos. Separamos uma cópia deles e começamos do zero.'}</p>}
-          {conta.erro && rota.p !== 'conta' && <div className="falha" role="alert">{conta.erro} <button className="elo" onClick={() => ir('conta')}>Ver conta</button></div>}
-          <Pagina key={endereco} r={rota} o={o} titulo={titulo} />
+          {conta.erro && !fechada && rota.p !== 'conta' && <div className="falha" role="alert">{conta.erro} <button className="elo" onClick={() => ir('conta')}>Ver conta</button></div>}
+          {fechada ? <Fechado titulo={titulo} /> : <Pagina key={endereco} r={rota} o={o} titulo={titulo} />}
         </main>
       </aside>
       {!aberto && carga !== 'erro' && <div className="abertura" role="status"><Svg s={simbolo} className="simbolo" /><div className="barra"><i style={{ transform: `scaleX(${carga})` }} /></div><span className="oculto">Abrindo o escritório</span></div>}

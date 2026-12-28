@@ -80,3 +80,8 @@ fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}
 .entregas .campo{margin-top:8px}fieldset.uma{grid-template-columns:1fr}fieldset label{overflow-wrap:anywhere}
 details{margin-top:18px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:4px}.topicos{list-style:disc;padding-left:20px}
 a.botao{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.botao:disabled{opacity:.55;cursor:default}details .links{margin-top:0}
+.simulacao{border-left:3px solid var(--branco);padding:2px 0 2px 14px;margin-bottom:20px;max-width:52ch}
+.passos{list-style:none;margin:10px 0 16px;padding:0}.passos>li{display:flex;gap:12px;padding:13px 0;border-top:1px solid var(--linha)}.passos>li>.sinal{margin-top:3px}.passos b{overflow-wrap:anywhere}.passos details{margin-top:0}.passos summary{font-weight:500;font-size:15px}.passos .elo{margin-top:8px;min-height:44px}.passos .formulario,.passos .acoes{margin-top:10px}
+.origem{color:var(--branco);font-weight:600;margin-bottom:6px}.suposto{color:var(--apagado);margin-top:8px}.ficha.topo{margin-top:20px}.filtros.quebra{flex-wrap:wrap;column-gap:18px;row-gap:0}
+.lista.fixa li{display:flex;align-items:center;gap:16px;min-height:64px;padding:10px 0}.lista.fixa button{width:auto;min-height:44px;padding:0;display:inline-block;flex:none}
+input[type=file]{padding:10px 14px;font-size:15px}input[type=file]::file-selector-button{font:inherit;font-weight:600;background:var(--branco);color:var(--preto);border:0;border-radius:8px;padding:4px 12px;margin-right:12px}

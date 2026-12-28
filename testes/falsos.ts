@@ -32,3 +32,9 @@ export const redeFalsa = (x: Partial<Rede> = {}): Rede & { consultas: string[] }
   return { consultas, async empresas(u) { consultas.push(u); return u.includes('3106200') ? CADASTRO : []; }, async mapa(c) { consultas.push(c); return { elements: [area(), ...(c.includes('hairdresser|barber') ? BARBEARIAS : EMPRESAS)] }; },
     async pagina(url) { if (url.includes('sumiu')) throw new FalhaRede('dns', 'o endereço não existe'); if (url.includes('lento')) throw new FalhaRede('tempo', 'demorou demais'); const c = PAGINAS[url]; return { url, status: c ? 200 : 404, corpo: c ?? '' }; }, ...x };
 };
+
+/** Entra com a chave de teste e devolve o cookie, como um navegador faria. */
+export const CHAVE_TESTE = 'chave-inventada-so-para-os-testes-0123456789';
+export async function entrar(chave: (r: Request) => Promise<Response>, de = '10.9.9.9', nome = 'Teste') {
+  const r = await chave(new Request('https://vyra.teste/api/chave', { method: 'POST', headers: { origin: 'https://vyra.teste', 'x-forwarded-for': de }, body: JSON.stringify({ acao: 'entrar', chave: CHAVE_TESTE, nome }) })); return (r.headers.get('set-cookie') ?? '').split(';')[0];
+}

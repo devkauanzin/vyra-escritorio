@@ -3,6 +3,7 @@ import { COMERCIAIS, nomeComercial, type ComercialId } from '../../dominio/comer
 import type { Operacao } from '../../dominio/operacao';
 import { proximaExecucao, situacaoReal } from '../../dominio/rotina';
 import { data, Erro, Voltar } from '../comum';
+import { Aparelhos } from './Acesso';
 import { armazem } from '../dados';
 import { pesquisar, sincronizar, useConta } from '../nuvem';
 import { ir } from '../rotas';
@@ -31,12 +32,12 @@ export function Pesquisa({ o, id }: { o: Operacao; id: ComercialId }) {
 export function VerConta({ o, titulo }: { o: Operacao; titulo: T }) {
   const c = useConta(), n = armazem.pendentes().length;
   return (
-    <><Voltar para="" texto="Escritório" /><h1 ref={titulo} tabIndex={-1}>Sincronização</h1>
+    <><Voltar para="" texto="Escritório" /><h1 ref={titulo} tabIndex={-1}>Sincronização e acesso</h1>
       {c.estado === 'verificando' && <p className="descricao">Procurando o servidor.</p>}
       {c.estado === 'local' && <><p className="descricao">Os dados ficam só neste aparelho.</p><p className="nota">Este aparelho está sem contato com o servidor. Abra de novo com internet: o que existe aqui será somado, sem apagar nada. Sem o servidor não há pesquisa automática nem sincronização entre aparelhos.</p></>}
-      {c.estado === 'aberta' && <><p className="descricao">Você está usando os mesmos dados em todos os aparelhos. Quem tiver o link do escritório também vê e pode mudar tudo.</p>
+      {c.estado === 'aberta' && <><p className="descricao">Você está usando os mesmos dados em todos os aparelhos. Só entra quem abriu o seu link pessoal.</p>
         <dl className="ficha"><div><dt>Última troca</dt><dd>{c.ultima ? data(c.ultima) : 'Ainda não'}</dd></div><div><dt>Esperando envio</dt><dd>{n || 'Nada'}</dd></div><div><dt>Pesquisa automática</dt><dd>{c.relogio ? 'Ligada, a partir das 7h' : 'Desligada'}</dd></div></dl>
-        {c.erro && <Erro>{c.erro}</Erro>}<div className="acoes"><button className="botao" disabled={c.ocupada} onClick={() => void sincronizar()}>{c.ocupada ? 'Atualizando' : 'Atualizar agora'}</button></div>
+        {c.erro && <Erro>{c.erro}</Erro>}<div className="acoes"><button className="botao" disabled={c.ocupada} onClick={() => void sincronizar()}>{c.ocupada ? 'Atualizando' : 'Atualizar agora'}</button></div><Aparelhos />
         {COMERCIAIS.map((id) => <div key={id}><h2>{nomeComercial(id)}</h2><Pesquisa o={o} id={id} /></div>)}</>}</>
   );
 }

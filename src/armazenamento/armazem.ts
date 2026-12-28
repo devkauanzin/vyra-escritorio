@@ -52,6 +52,10 @@ export class Armazem {
     this.nuvem = { revisao, fila }; this.op = o; this.grava(); this.avisa();
   }
 
+  /** O servidor tirou o acesso deste aparelho: a cópia dos dados sai daqui. Fica só o que ainda não foi enviado. */
+  trancar() { if (!this.nuvem || this.trancado()) return; this.nuvem = { revisao: '', fila: this.nuvem.fila }; this.op = operacaoVazia(this.agora()); this.grava(); this.avisa(); }
+  trancado = () => this.nuvem?.revisao === '';
+
   copia = () => JSON.stringify(this.op, null, 1);
   /** Substitui tudo pelo conteúdo de uma cópia. Se ela não for válida, nada muda. */
   restaurar(texto: string): Resultado {

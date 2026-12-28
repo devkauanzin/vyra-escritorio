@@ -1,0 +1,16 @@
+import type { Camada, Lembranca } from '../src/dominio/memoria';
+
+/**
+ * O que a VYRA já definiu, recuperado das regras de trabalho e do próprio escritório.
+ * Este repositório é público: aqui só entra o que pode ser público. Cliente nunca entra no código.
+ */
+const item = (id: string, camada: Camada, titulo: string, conteudo: string, etiquetas: string[], sempre = false): Lembranca => ({ id, camada, dono: null, donoNome: '', titulo, conteudo, etiquetas, sempre, situacao: 'valendo', versao: 1, anteriores: [], origem: 'inicial', arquivo: null, criadaEm: 0, mudouEm: 0 });
+export const MEMORIA_INICIAL: Lembranca[] = [
+  item('vyraidentidade', 'global', 'Identidade visual da VYRA', 'Preto e branco, com cinzas neutros. Nunca criar cor de destaque.\nFonte: Mona Sans.\nUsar sempre a logo original, sem redesenhar nem mudar a proporção.\nEm um ajuste, mudar só o que foi pedido.\nComparar com o exemplo aprovado mais recente antes de entregar.', ['identidade', 'marca', 'carrossel', 'site', 'landing', 'campanha'], true),
+  item('vyratextos', 'global', 'Como a VYRA escreve', 'Uma pessoa, uma ideia e uma ação por texto.\nComeçar pela situação que a pessoa reconhece, e não pela apresentação da empresa.\nTrocar frase genérica por exemplo concreto. Terminar com uma chamada só.\nEvitar elogio vazio e palavras como "descubra", "potencialize" e "revolucione".\nNunca inventar depoimento, número, desconto ou urgência. Se faltar, escrever FALTA PROVA e dizer o que precisa.', ['texto', 'copy', 'carrossel', 'landing', 'site', 'proposta', 'campanha'], true),
+  item('vyrarevisao', 'global', 'Revisão antes de entregar', 'Reler o pedido e todas as correções. Conferir cada exigência.\nDepois de uma correção, ver se o conserto não estragou outra parte.\nProcurar informação inventada, texto cortado e link errado.\nNunca dizer "testado" se foi só leitura, nem "pronto" com item faltando.', ['revisao'], true),
+  item('vyraservicos', 'global', 'O que a VYRA vende', 'A VYRA é uma agência digital. Serviços: Landing Pages, Websites Institucionais e Sistemas Personalizados.\nO VYRA Studio é outra marca: um software de agendamento para barbearias. As duas nunca se misturam, nem nos leads nem nos textos.', ['servicos', 'proposta', 'campanha', 'leads', 'site', 'landing'], true),
+  item('vyraaprovacao', 'global', 'O que sempre depende de uma pessoa', 'Publicar, enviar mensagem, gastar, contratar ou fazer algo que não volta atrás: só com aprovação humana.', ['regras'], true),
+  item('modelocarrossel', 'modelo', 'Medidas de carrossel', 'Arte de 1080 por 1350.\nO que importa fica no quadrado central, da altura 135 até a 1215, com pelo menos 80 de folga em cada lado.\nTexto de leitura com 32 ou mais. Detalhes com 24 ou mais.\nUm ponto principal por slide. Se o texto não couber, cortar palavras antes de diminuir a letra.', ['carrossel', 'post', 'instagram', 'campanha']),
+  item('modelopagina', 'modelo', 'Página no celular', 'Começar na largura de 390 e conferir 360, 768 e 1440. Nada rola para o lado.\nTexto de leitura com 16 ou mais. Botões com pelo menos 44 de altura.\nA ação principal aparece cedo. Imagens leves, com descrição.\nNenhum texto de exemplo, link vazio ou chave no código.', ['site', 'landing', 'pagina']),
+];

@@ -8,7 +8,7 @@ interface (painel) ─┐                         ┌─ src/servicos/ia        
 escritório 3D ◄─────┘  (guarda)   (regras)    └─ src/integracoes/portao   única saída para fora
 ```
 
-Toda mudança é um **comando** aplicado por uma função pura, `aplicar(estado, comando, ator, contexto)`, em `src/dominio/operacao.ts`. Ela confere permissão e regra, devolve o novo estado e grava o registro de auditoria na mesma operação. A mesma função roda no navegador hoje e pode rodar no servidor depois.
+Toda mudança é um **comando** aplicado por uma função pura, `aplicar(estado, comando, ator, contexto)`, em `src/dominio/operacao.ts`. Ela confere permissão e regra, devolve o novo estado e grava o registro de auditoria na mesma operação. A mesma função roda no navegador e no servidor.
 
 | Pasta | Responsabilidade |
 |---|---|
@@ -18,6 +18,7 @@ Toda mudança é um **comando** aplicado por uma função pura, `aplicar(estado,
 | `src/dominio/acesso.ts` | Quem pode executar cada comando |
 | `src/dominio/operacao.ts` | Aplica comandos e calcula os números do início |
 | `src/dominio/comercial.ts`, `operacao-comercial.ts` | Leads, oportunidades, abordagens, conversas e entregas |
+| `src/dominio/pedidos.ts`, `memoria.ts` | Pedidos ao MANAGER e memória. Ver `docs/CENTRAL_DE_COMANDO.md` |
 | `src/dominio/rotina.ts`, `src/servicos/rotina-diaria.ts` | Regras da pesquisa diária. Ver `docs/ROTINA_DIARIA.md` |
 | `src/armazenamento/` | Guarda no aparelho, valida, sincroniza abas, copia e restaura |
 | `src/servicos/` | Contrato de IA e orquestrador |
@@ -30,7 +31,8 @@ Toda mudança é um **comando** aplicado por uma função pura, `aplicar(estado,
 - `CONEXOES`, em `src/servicos/ia.ts`, está vazio. Por isso todo agente aparece como "Não conectada" e "Indisponível", e no 3D as pessoas não digitam.
 - O status de um agente só muda pelo comando `statusAgente`, permitido apenas ao executor. A tela não consegue marcar um agente como trabalhando.
 - Tarefas concluídas pela pessoa ficam registradas como feitas por ela, não pelo agente.
-- O orquestrador foi testado só com um provedor falso, que existe apenas nos testes.
+- O orquestrador do aparelho (`src/servicos/orquestrador.ts`) foi testado só com um provedor falso. A Central de Comando usa outro, no servidor, hoje com IA simulada.
+- Simulação nunca vira tarefa concluída, entrega nem status de agente. Ela fica só no pedido, marcada.
 
 ## Agentes
 
@@ -78,7 +80,7 @@ pendente ─► andamento ─► concluída        (concluída e cancelada podem
 3. As tarefas nascem ligadas à solicitação (`origem`), e as sensíveis já esperam a pessoa.
 4. `Orquestrador.executar` roda uma tarefa de um agente conectado e grava entrega, pedido de aprovação ou erro.
 
-Ainda não existe: a fila que executa as tarefas do plano em sequência, a retomada depois de uma aprovação e a consolidação final. Isso depende de um servidor e fica para a Fase 2. Hoje a divisão é feita pela pessoa.
+Isso vale para uma tarefa isolada, no aparelho, e nada está ligado a ele. A fila, a retomada depois de uma aprovação e a consolidação final ficam no servidor, na Central de Comando: `docs/CENTRAL_DE_COMANDO.md`.
 
 ## Dados
 
@@ -89,7 +91,7 @@ Com internet, ficam no servidor, com uma cópia em `vyra:nuvem:v1`. Sem ela, fic
 - Nenhuma chave de API no código. `ProvedorIA` deve chamar o servidor da VYRA, que guarda a chave.
 - Nenhum comando livre: integrações são uma lista fechada por tipo de ação.
 - A política de conteúdo do `vercel.json` só permite falar com o próprio endereço.
-- **Acesso:** não há login, por decisão do dono. Quem tem o link vê e muda os dados. O servidor recusa chamadas de outros sites, valida cada comando, e a rotina do relógio exige um segredo.
+- **Acesso:** não há login, por decisão do dono. Um link pessoal autoriza cada aparelho, e o servidor confere a sessão em toda porta. Ver `docs/ACESSO.md`.
 
 ## Servidor
 
@@ -99,6 +101,9 @@ Funções da Vercel em `api/`, que só apontam para `servidor/`. O build junta t
 |---|---|
 | `estado` | Lê e recebe comandos do aparelho |
 | `pesquisar` | Pesquisa pedida pela pessoa |
+| `chave` | Troca o link pessoal por uma sessão, lista e remove aparelhos |
+| `manager` | Pedidos ao MANAGER e execução |
+| `memoria` | Memória permanente e biblioteca de arquivos |
 | `rotina-vyra`, `rotina-studio` | Chamadas pelo relógio, com segredo |
 
 O aparelho aplica o comando na hora e o põe numa fila (`src/interface/nuvem.ts`). Sem internet, a fila espera. Detalhes em `docs/ROTINA_DIARIA.md`.
@@ -130,7 +135,7 @@ Segue a imagem de referência: mesas abertas à esquerda, copa ao fundo, sala de
 2. **O iPhone não executa agentes em segundo plano.** A execução contínua precisa de servidor.
 3. **A luz é fixa.** Mudar móveis ou horário exige recalcular o modelo.
 4. **O 3D é uma maquete realista, não uma fotografia.** De muito perto, rostos e roupas são simples.
-5. **Os dados ficam só no aparelho.** Limpar os dados do navegador apaga tudo. A página Histórico baixa e restaura uma cópia.
+5. **O plano gratuito limita as gravações.** São 2.000 por mês, divididas em `servidor/cofre.ts` e `servidor/guarda.ts`. Cada parte para antes da sua cota, e a pesquisa diária tem folga própria.
 
 ## Decisões que dependem de você
 
