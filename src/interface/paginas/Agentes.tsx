@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { solicitacao } from '../../armazenamento/armazem';
 import { agente, AGENTES, agentesDo, disponibilidade, DISPONIBILIDADE, setor, STATUS_AGENTE, type AgenteId, type SetorId } from '../../dominio/agentes';
 import { ehComercial } from '../../dominio/comercial';
@@ -6,6 +6,8 @@ import type { Operacao } from '../../dominio/operacao';
 import { encerrada, porPrioridade } from '../../dominio/tarefas';
 import { Erro, ListaTarefas, Registros, Sinal, textoGestual, Vazio, Voltar } from '../comum';
 import { armazem, conectado, gestual, pesquisando } from '../dados';
+import { carregar, criar, useCentral } from '../manager';
+import { useConta } from '../nuvem';
 import { ir } from '../rotas';
 import { Pesquisa } from './Conta';
 import { Coordenacao, PerfilComercial } from './Comercial';
@@ -23,7 +25,8 @@ export const VerSetor = ({ o, id, titulo }: { o: Operacao; id: SetorId; titulo: 
   <><Voltar para="" texto="Escritório" /><h1 ref={titulo} tabIndex={-1}>{setor(id).nome}</h1><p className="descricao">{setor(id).descricao}</p><Lista o={o} ids={agentesDo(id).map((a) => a.id)} /></>);
 
 export function VerAgente({ o, id, titulo }: { o: Operacao; id: AgenteId; titulo: T }) {
-  const a = agente(id), s = o.agentes[id], liga = conectado(id), minhas = o.tarefas.filter((t) => t.agente === id), abertas = minhas.filter((t) => !encerrada(t)).sort(porPrioridade), feitas = minhas.filter(encerrada), atual = liga && s.tarefa ? o.tarefas.find((t) => t.id === s.tarefa) : null;
+  const central = useCentral(), aberta = useConta().estado === 'aberta'; useEffect(() => { if (id === 'manager' && aberta) void carregar(); }, [id, aberta]);
+  const a = agente(id), s = o.agentes[id], liga = conectado(id) || (id === 'manager' && aberta && central.carregada && !!central.provedor && !central.simulado), minhas = o.tarefas.filter((t) => t.agente === id), abertas = minhas.filter((t) => !encerrada(t)).sort(porPrioridade), feitas = minhas.filter(encerrada), atual = liga && s.tarefa ? o.tarefas.find((t) => t.id === s.tarefa) : null;
   return (
     <>
       <Voltar para={a.setor} texto={setor(a.setor).nome} />
@@ -47,11 +50,16 @@ let rascunho = '';
 function Solicitar() {
   const [texto, setTexto] = useState(rascunho), [aviso, setAviso] = useState(''), [erro, setErro] = useState('');
   const muda = (t: string) => { rascunho = t; setTexto(t); setErro(''); };
-  const enviar = () => { if (!texto.trim()) { setErro('Escreva a solicitação antes de enviar.'); return; } const r = armazem.executar(solicitacao(texto)); if (!r.ok) { setErro(r.erro); return; } muda(''); setAviso('Solicitação guardada abaixo. Abra-a para dividir em tarefas: a divisão automática começa quando o MANAGER tiver uma IA.'); };
+  const aberta = useConta().estado === 'aberta', [indo, setIndo] = useState(false);
+  const enviar = async () => {
+    if (!texto.trim()) { setErro('Escreva a solicitação antes de enviar.'); return; }
+    if (aberta) { setIndo(true); const r = await criar(texto, '', ''); setIndo(false); if ('erro' in r) { setErro(r.erro); return; } rascunho = ''; ir(`pedido-${r.id}`); return; }
+    const r = armazem.executar(solicitacao(texto)); if (!r.ok) { setErro(r.erro); return; } muda(''); setAviso('Solicitação guardada neste aparelho. O MANAGER monta o plano quando houver contato com o servidor.');
+  };
   return (
-    <form className="formulario" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+    <form className="formulario" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <div className="campo"><label htmlFor="pedido">Nova solicitação</label><textarea id="pedido" rows={2} maxLength={4000} value={texto} placeholder="Ex.: site novo para uma clínica" onChange={(e) => { muda(e.target.value); setAviso(''); }} /></div>
-      {erro && <Erro>{erro}</Erro>}<button className="botao">Enviar solicitação</button><p className="retorno" role="status">{aviso}</p>
+      {erro && <Erro>{erro}</Erro>}<button className="botao" disabled={indo}>{indo ? 'Enviando' : 'Enviar solicitação'}</button><p className="retorno" role="status">{aviso}</p>
     </form>
   );
 }

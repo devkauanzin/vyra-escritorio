@@ -3,9 +3,11 @@ import { agente, type AgenteId } from '../../dominio/agentes';
 import { ACOES, type AcaoSensivel } from '../../dominio/aprovacoes';
 import { ehComercial } from '../../dominio/comercial';
 import type { DadosTarefa, Operacao } from '../../dominio/operacao';
-import { encerrada, porPrioridade, PRIORIDADES, PROXIMOS, STATUS_TAREFA, type Prioridade, type StatusTarefa, type Tarefa } from '../../dominio/tarefas';
+import { encerrada, esperaPor, porPrioridade, PRIORIDADES, PROXIMOS, STATUS_TAREFA, type Prioridade, type StatusTarefa, type Tarefa } from '../../dominio/tarefas';
 import { Campo, data, Erro, itensAgentes, ListaTarefas, nomeAtor, Opcoes, Registros, SinalTarefa, Vazio, Voltar } from '../comum';
 import { armazem } from '../dados';
+import { criar, useCentral } from '../manager';
+import { useConta } from '../nuvem';
 import { ir } from '../rotas';
 import { Decidir } from './Aprovacoes';
 import { EntregasDaMissao } from './Comercial';
@@ -50,7 +52,7 @@ export const NovaTarefa = ({ o, titulo }: { o: Operacao; titulo: T }) => <><Volt
 const BOTAO: Record<StatusTarefa, string> = { andamento: 'Começar', concluida: 'Concluir', pendente: 'Voltar para pendente', erro: 'Marcar com erro', cancelada: 'Cancelar tarefa', aprovacao: '' };
 export function VerTarefa({ o, t, titulo }: { o: Operacao; t: Tarefa; titulo: T }) {
   const [edita, setEdita] = useState(false), [erro, setErro] = useState(''), [entrega, setEntrega] = useState<{ titulo: string; conteudo: string } | null>(null), [confirma, setConfirma] = useState(false);
-  const p = o.projetos.find((x) => x.id === t.projeto), partes = o.tarefas.filter((x) => x.origem === t.id), mae = o.tarefas.find((x) => x.id === t.origem), aprovacao = o.aprovacoes.find((a) => a.tarefa === t.id && a.situacao === 'pendente');
+  const p = o.projetos.find((x) => x.id === t.projeto), ordem = (x: Tarefa) => Number(/s(\d+)$/.exec(x.pedido ? x.id : '')?.[1] ?? 0), partes = o.tarefas.filter((x) => x.origem === t.id).sort((a, b) => ordem(a) - ordem(b)), depois = esperaPor(t, o.tarefas), mae = o.tarefas.find((x) => x.id === t.origem), aprovacao = o.aprovacoes.find((a) => a.tarefa === t.id && a.situacao === 'pendente');
   const mover = (para: StatusTarefa) => { setConfirma(false); const r = armazem.executar({ tipo: 'moverTarefa', tarefa: t.id, para }); setErro(r.ok ? '' : r.erro); };
   if (edita) return <><button className="voltar" onClick={() => setEdita(false)}>Cancelar edição</button><h1 ref={titulo} tabIndex={-1}>Editar tarefa</h1><Formulario o={o} t={t} fim={() => setEdita(false)} /></>;
   const [principal, ...outros] = PROXIMOS[t.status].filter((s) => s !== 'cancelada');
@@ -65,6 +67,7 @@ export function VerTarefa({ o, t, titulo }: { o: Operacao; t: Tarefa; titulo: T 
         {p && <div><dt>Projeto</dt><dd><button className="elo" onClick={() => ir(`projeto-${p.id}`)}>{p.nome}</button></dd></div>}
         {mae && <div><dt>Solicitação</dt><dd><button className="elo" onClick={() => ir(`tarefa-${mae.id}`)}>{mae.titulo}</button></dd></div>}
         {t.acao && <div><dt>Ação sensível</dt><dd>{ACOES[t.acao]}</dd></div>}
+        {(t.depende?.length ?? 0) > 0 && !encerrada(t) && <div><dt>Depende de</dt><dd>{depois.length ? <span>{depois.map((x) => <button key={x.id} className="elo bloco" onClick={() => ir(`tarefa-${x.id}`)}>{x.titulo}</button>)}</span> : 'Tudo pronto para começar'}</dd></div>}
       </dl>
       {aprovacao && <Decidir a={aprovacao} />}
       {erro && <Erro>{erro}</Erro>}
@@ -74,7 +77,7 @@ export function VerTarefa({ o, t, titulo }: { o: Operacao; t: Tarefa; titulo: T 
         {!encerrada(t) && <button className="botao vazado" onClick={() => setEdita(true)}>Editar</button>}
         {!encerrada(t) && (confirma ? <button className="botao vazado" autoFocus onBlur={() => setConfirma(false)} onClick={() => mover('cancelada')}>Confirmar cancelamento</button> : <button className="botao vazado" onClick={() => setConfirma(true)}>{BOTAO.cancelada}</button>)}
       </div>
-      {t.agente === 'manager' && <><h2>Tarefas desta solicitação</h2>{partes.length ? <ListaTarefas tarefas={partes} /> : <Vazio>Ainda não foi dividida.</Vazio>}{!encerrada(t) && <button className="botao vazado largo" onClick={() => { semear({ origem: t.id, projeto: t.projeto }); ir('nova-tarefa'); }}>Criar tarefa desta solicitação</button>}</>}
+      {t.agente === 'manager' && <><h2>Tarefas desta solicitação</h2>{partes.length ? <ListaTarefas tarefas={partes} /> : <Vazio>Ainda não foi dividida.</Vazio>}<PedirPlano t={t} />{!encerrada(t) && <button className="botao vazado largo" onClick={() => { semear({ origem: t.id, projeto: t.projeto }); ir('nova-tarefa'); }}>Criar uma tarefa à mão</button>}</>}
       {ehComercial(t.agente) ? <EntregasDaMissao o={o} t={t} /> : <>
       <h2>Entregas</h2>
       {t.entregas.length ? <ul className="entregas">{t.entregas.map((e) => <li key={e.id}><b>{e.titulo}</b>{e.conteudo && <p>{e.conteudo}</p>}<small>{nomeAtor(e.autor)}, {data(e.em)}</small></li>)}</ul> : <Vazio>Nenhuma entrega registrada.</Vazio>}
@@ -87,4 +90,12 @@ export function VerTarefa({ o, t, titulo }: { o: Operacao; t: Tarefa; titulo: T 
       <h2>Histórico</h2><Registros itens={o.registros.filter((r) => r.tarefa === t.id)} />
     </>
   );
+}
+/** Leva a solicitação ao planejamento do MANAGER. Pedir de novo abre o mesmo plano. */
+function PedirPlano({ t }: { t: Tarefa }) {
+  const aberta = useConta().estado === 'aberta', c = useCentral(), [erro, setErro] = useState(''), [indo, setIndo] = useState(false), pedido = t.pedido ?? c.lista.find((p) => p.tarefa === t.id && p.situacao !== 'cancelado')?.id;
+  if (!aberta) return encerrada(t) ? null : <p className="nota">Para o MANAGER montar o plano, este aparelho precisa estar em contato com o servidor.</p>;
+  if (pedido) return <button className="botao vazado largo" onClick={() => ir(`pedido-${pedido}`)}>Abrir o plano do MANAGER</button>; if (encerrada(t)) return null;
+  const pede = async () => { setIndo(true); const r = await criar('', '', '', t.id); setIndo(false); if ('erro' in r) setErro(r.erro); else ir(`pedido-${r.id}`); };
+  return <>{erro && <Erro>{erro}</Erro>}<button className="botao largo" disabled={indo} onClick={() => void pede()}>{indo ? 'Enviando' : 'Pedir o plano ao MANAGER'}</button></>;
 }

@@ -32,7 +32,7 @@ Toda mudança é um **comando** aplicado por uma função pura, `aplicar(estado,
 - O status de um agente só muda pelo comando `statusAgente`, permitido apenas ao executor. A tela não consegue marcar um agente como trabalhando.
 - Tarefas concluídas pela pessoa ficam registradas como feitas por ela, não pelo agente.
 - O orquestrador do aparelho (`src/servicos/orquestrador.ts`) foi testado só com um provedor falso. A Central de Comando usa outro, no servidor, hoje com IA simulada.
-- Simulação nunca vira tarefa concluída, entrega nem status de agente. Ela fica só no pedido, marcada.
+- Simulação nunca vira tarefa concluída, entrega nem status de agente. Ela fica só no pedido, marcada. As tarefas de um plano nascem pendentes, pelo comando `distribuirPlano`, que só o servidor pode dar.
 
 ## Agentes
 

@@ -16,6 +16,12 @@ export function bancada(x: Partial<Ambiente> = {}) {
   /** Lê todas as linhas da execução. */
   const executar = async (pedido: string) => (await (await cru('manager', { acao: 'executar', pedido })).text()).trim().split('\n').map((l) => JSON.parse(l));
   let n = 0; const criar = async (texto: string, y: object = {}) => (await chama('manager', { acao: 'criar', chave: `chaveteste${++n}`, texto, ...y })).pedido;
-  return { t, dep, get api() { return api; }, troca: (y: Partial<Ambiente>) => { api = cria(y); }, async entra(nome?: string) { cookie = await entrar(api.chave, '10.1.1.1', nome); return cookie; }, usa: (c: string) => { cookie = c; }, cru, chama, executar, criar, arquivo: (nome: string) => dep.m.get(nome)?.texto ?? '' };
+  /** Leva o pedido até a execução: plano, aprovação, tarefas criadas e o "sim" para executar. Se parar antes, devolve onde parou. */
+  const segue = async (pedido: string) => {
+    let p = (await executar(pedido)).at(-1).pedido; if (p.situacao !== 'plano') return p;
+    await chama('manager', { acao: 'aprovar', pedido, versao: p.versao }); p = (await executar(pedido)).at(-1).pedido; if (p.situacao !== 'distribuido') throw new Error(`As tarefas não foram criadas: ${p.situacao} ${p.erro}`);
+    return (await chama('manager', { acao: 'iniciar', pedido })).pedido;
+  };
+  return { t, dep, get api() { return api; }, troca: (y: Partial<Ambiente>) => { api = cria(y); }, async entra(nome?: string) { cookie = await entrar(api.chave, '10.1.1.1', nome); return cookie; }, usa: (c: string) => { cookie = c; }, cru, chama, executar, criar, segue, arquivo: (nome: string) => dep.m.get(nome)?.texto ?? '' };
 }
 export const comIA = (c: Cerebro): Partial<Ambiente> => ({ ia: { cerebro: c, erro: '' } }); export { escolherCerebro };

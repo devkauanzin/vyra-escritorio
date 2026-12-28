@@ -50,9 +50,9 @@ export class CofreServidor {
       } catch (e) { if (!(e instanceof Conflito) || volta >= 5) throw e; await new Promise((ok) => setTimeout(ok, 60 + Math.random() * 200 * (volta + 1))); }
     }
   }
-  /** Um comando da rotina. */
-  async executar(c: Comando, ator: Ator): Promise<Resultado> {
-    try { return { ok: true, id: (await this.mudar(LIMITE.rotina, (o) => { const x = aplicar(o, c, ator, { agora: this.agora(), novoId }); return { operacao: x.operacao, r: x.id }; })).r }; }
+  /** Um comando do próprio servidor: a rotina, ou o MANAGER depois do seu sim. */
+  async executar(c: Comando, ator: Ator, teto = LIMITE.rotina): Promise<Resultado> {
+    try { return { ok: true, id: (await this.mudar(teto, (o) => { const x = aplicar(o, c, ator, { agora: this.agora(), novoId }); return { operacao: x.operacao, r: x.id }; })).r }; }
     catch (e) { if (e instanceof ErroOperacao) return { ok: false, erro: e.message }; throw e; }
   }
   /** Os pedidos de um aparelho, na ordem. O que não puder ser aceito volta com o motivo. */

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { DadosLembranca, Lembranca } from '../dominio/memoria';
 import { anda, resumir, type Pedido, type ResumoPedido } from '../dominio/pedidos';
 import { novoId } from '../armazenamento/armazem';
-import { chama, Fechada } from './nuvem';
+import { chama, Fechada, sincronizar } from './nuvem';
 
 /** O que a Central sabe. Tudo vem do servidor: nada aqui é estimado pela tela. */
 export interface Central { carregada: boolean; simulado: boolean; provedor: string; mes: string; anterior: string; gastoMes: number; tetos: { pedido: number; dia: number; mes: number } | null; lista: ResumoPedido[]; pedidos: Record<string, Pedido>; memoria: Lembranca[] | null; erro: string }
@@ -11,7 +11,8 @@ const ouvintes = new Set<() => void>(), muda = (x: Partial<Central>) => { c = { 
 export const useCentral = () => useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => c);
 /** Sem acesso, nada do que já foi baixado fica na memória da página. */
 export const esquecer = () => muda({ carregada: false, lista: [], pedidos: {}, memoria: null, erro: '' });
-const aceita = (p: Pedido) => { const r = resumir(p), tem = c.lista.some((x) => x.id === p.id); muda({ pedidos: { ...c.pedidos, [p.id]: p }, lista: tem ? c.lista.map((x) => (x.id === p.id ? r : x)) : [r, ...c.lista] }); return p; };
+/** As tarefas nascem no servidor: quando um plano termina de ser distribuído, busca o escritório de novo. */
+const aceita = (p: Pedido) => { if (p.distribuido && c.pedidos[p.id]?.distribuido === false) void sincronizar(); const r = resumir(p), tem = c.lista.some((x) => x.id === p.id); muda({ pedidos: { ...c.pedidos, [p.id]: p }, lista: tem ? c.lista.map((x) => (x.id === p.id ? r : x)) : [r, ...c.lista] }); return p; };
 /** Devolve o motivo quando não dá certo. Perder o acesso já troca a tela sozinho. */
 const tenta = async (f: () => Promise<unknown>): Promise<string> => { try { await f(); muda({ erro: '' }); return ''; } catch (e) { const m = e instanceof Fechada ? '' : (e as Error).message; return m; } };
 
@@ -19,8 +20,8 @@ export const carregar = (mes?: string) => tenta(async () => { const x = await ch
 const pede = async (corpo: object) => { const x = await chama<{ pedido: Pedido }>('manager', corpo); if (!x.pedido) throw new Error('O servidor não está configurado.'); return aceita(x.pedido); };
 /** A chave é a mesma se a pessoa tentar de novo depois de uma queda: o servidor não cria dois. */
 let chaveNova = novoId();
-export async function criar(texto: string, cliente: string, projeto: string): Promise<{ id: string } | { erro: string }> { let id = ''; const erro = await tenta(async () => { id = (await pede({ acao: 'criar', chave: chaveNova, texto, cliente, projeto })).id; chaveNova = novoId(); }); return erro ? { erro } : { id }; }
-export const agir = (pedido: string, acao: 'responder' | 'autorizar' | 'retomar' | 'corrigir' | 'cancelar', x: object = {}) => tenta(async () => { const p = await pede({ acao, pedido, ...x }); if (anda(p)) void seguir(pedido); });
+export async function criar(texto: string, cliente: string, projeto: string, tarefa?: string): Promise<{ id: string } | { erro: string }> { let id = ''; const erro = await tenta(async () => { if (tarefa) await sincronizar(); /* a solicitação pode ainda não ter saído deste aparelho */ id = (await pede({ acao: 'criar', chave: chaveNova, texto, cliente, projeto, tarefa })).id; chaveNova = novoId(); }); return erro ? { erro } : { id }; }
+export const agir = (pedido: string, acao: 'responder' | 'autorizar' | 'retomar' | 'corrigir' | 'cancelar' | 'editar' | 'replanejar' | 'aprovar' | 'iniciar', x: object = {}) => tenta(async () => { const p = await pede({ acao, pedido, ...x }); if (anda(p)) void seguir(pedido); });
 export const abrir = (id: string) => tenta(async () => { if (anda(await pede({ acao: 'ver', pedido: id }))) void seguir(id); });
 
 const seguindo = new Set<string>();

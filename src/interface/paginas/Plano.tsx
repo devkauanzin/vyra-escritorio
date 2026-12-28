@@ -1,0 +1,42 @@
+import { useState } from 'react';
+import { agente, AGENTES, type AgenteId } from '../../dominio/agentes';
+import { ACOES, type AcaoSensivel } from '../../dominio/aprovacoes';
+import { equipeDo, MAX_PASSOS, type Passo, type Pedido } from '../../dominio/pedidos';
+import { PRIORIDADES, type Prioridade } from '../../dominio/tarefas';
+import { Campo, conta, Erro, Opcoes } from '../comum';
+import { agir } from '../manager';
+
+type Rascunho = Pick<Passo, 'id' | 'agente' | 'titulo' | 'instrucao' | 'prioridade' | 'depende' | 'acao'>;
+const EQUIPE = AGENTES.filter((a) => a.id !== 'manager').map((a): [string, string] => [a.id, `${a.nome}, ${a.especialidade.toLowerCase()}`]), ACAO: [string, string][] = [['', 'Não, é trabalho interno'], ...Object.entries(ACOES).map(([k, v]): [string, string] => [k, `Sim: ${v.toLowerCase()}`])];
+const copia = (p: Pedido): Rascunho[] => p.passos.map(({ id, agente: a, titulo, instrucao, prioridade, depende, acao }) => ({ id, agente: a, titulo, instrucao, prioridade, depende: [...depende], acao }));
+
+/** O plano esperando a decisão: aprovar, editar, pedir outro ou, no fim da página, cancelar. */
+export function DecidirPlano({ p, edita, setEdita }: { p: Pedido; edita: boolean; setEdita(x: boolean): void }) {
+  const [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false), [orienta, setOrienta] = useState<string | null>(null), equipe = equipeDo(p);
+  const faz = async (acao: Parameters<typeof agir>[1], x: object = {}) => { setOcupado(true); const e = await agir(p.id, acao, { versao: p.versao, ...x }); setErro(e); setOcupado(false); return !e; };
+  if (edita) return <EditarPlano p={p} ocupado={ocupado} erro={erro} sai={() => { setErro(''); setEdita(false); }} salvar={async (passos) => { if (await faz('editar', { passos })) setEdita(false); }} />;
+  return (
+    <section className="decisao" aria-label="Aprovar o plano"><div><b>{conta(p.passos.length, 'tarefa', 'tarefas')} para {conta(equipe.length, 'agente', 'agentes')}</b><small>{equipe.map((a) => agente(a).nome).join(', ')}</small></div>
+      <p>Com o seu sim, as tarefas entram no escritório como pendentes, dentro desta solicitação. Nada é executado, enviado ou publicado.</p>{erro && <Erro>{erro}</Erro>}
+      {orienta === null ? <div className="acoes"><button className="botao" disabled={ocupado} onClick={() => void faz('aprovar')}>Aprovar o plano</button><button className="botao vazado" disabled={ocupado} onClick={() => setEdita(true)}>Editar o plano</button><button className="botao vazado" disabled={ocupado} onClick={() => setOrienta('')}>Pedir outro plano</button></div>
+        : <form className="formulario" onSubmit={async (e) => { e.preventDefault(); if (await faz('replanejar', { texto: orienta })) setOrienta(null); }}><Campo nome="O que precisa mudar?">{(id) => <textarea id={id} rows={2} autoFocus maxLength={4000} value={orienta} onChange={(e) => setOrienta(e.target.value)} />}</Campo>{p.simulado && <p className="nota">Sem IA, só dá para trocar o tipo de trabalho, como “quero um carrossel”. Para tirar ou mudar uma tarefa, volte e use Editar o plano.</p>}<div className="acoes"><button className="botao" disabled={ocupado}>Refazer o plano</button><button type="button" className="botao vazado" onClick={() => setOrienta(null)}>Voltar</button></div></form>}</section>
+  );
+}
+
+function EditarPlano({ p, ocupado, erro, salvar, sai }: { p: Pedido; ocupado: boolean; erro: string; salvar(l: Rascunho[]): Promise<void>; sai(): void }) {
+  const [l, setL] = useState(() => copia(p)), muda = (id: string, x: Partial<Rascunho>) => setL(l.map((s) => (s.id === id ? { ...s, ...x } : s)));
+  const tira = (id: string) => setL(l.filter((s) => s.id !== id).map((s) => ({ ...s, depende: s.depende.filter((d) => d !== id) }))), novo = () => { let n = l.length + 1; while (l.some((s) => s.id === `novo-${n}`)) n++; setL([...l, { id: `novo-${n}`, agente: 'strategist', titulo: '', instrucao: '', prioridade: 'media', depende: [], acao: null }]); };
+  return (
+    <form className="editar-plano" aria-label="Editar o plano" onSubmit={(e) => { e.preventDefault(); void salvar(l); }}>
+      {l.map((s, n) => <fieldset key={s.id}><legend>Tarefa {n + 1}</legend>
+        <Campo nome="Título">{(id) => <input id={id} value={s.titulo} required maxLength={140} autoComplete="off" onChange={(e) => muda(s.id, { titulo: e.target.value })} />}</Campo>
+        <Campo nome="O que fazer">{(id) => <textarea id={id} rows={3} required maxLength={4000} value={s.instrucao} onChange={(e) => muda(s.id, { instrucao: e.target.value })} />}</Campo>
+        <Campo nome="Responsável">{(id) => <Opcoes id={id} valor={s.agente} muda={(v) => muda(s.id, { agente: v as AgenteId })} itens={EQUIPE} />}</Campo>
+        <div className="dupla"><Campo nome="Prioridade">{(id) => <Opcoes id={id} valor={s.prioridade} muda={(v) => muda(s.id, { prioridade: v as Prioridade })} itens={Object.entries(PRIORIDADES)} />}</Campo><Campo nome="Pede seu sim?">{(id) => <Opcoes id={id} valor={s.acao ?? ''} muda={(v) => muda(s.id, { acao: (v || null) as AcaoSensivel | null })} itens={ACAO} />}</Campo></div>
+        {l.length > 1 && <details><summary>Depende de {s.depende.length ? conta(s.depende.length, 'tarefa', 'tarefas') : 'nenhuma tarefa'}</summary>{l.filter((x) => x.id !== s.id).map((x) => <label key={x.id} className="marca"><input type="checkbox" checked={s.depende.includes(x.id)} onChange={(e) => muda(s.id, { depende: e.target.checked ? [...s.depende, x.id] : s.depende.filter((d) => d !== x.id) })} />{x.titulo || 'Tarefa sem título'}</label>)}</details>}
+        {l.length > 1 && <button type="button" className="elo" onClick={() => tira(s.id)}>Tirar do plano</button>}</fieldset>)}
+      {l.length < MAX_PASSOS && <button type="button" className="botao vazado largo" onClick={novo}>Adicionar tarefa</button>}
+      {erro && <Erro>{erro}</Erro>}<div className="acoes"><button className="botao" disabled={ocupado}>Salvar o plano</button><button type="button" className="botao vazado" onClick={sai}>Descartar mudanças</button></div>
+    </form>
+  );
+}

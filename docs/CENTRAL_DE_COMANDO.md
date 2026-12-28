@@ -2,20 +2,24 @@
 
 ## Estado atual
 
-O fluxo, a gravação, a retomada, os limites e a tela são reais e testados. **A IA é simulada**: escolhe um roteiro por palavras e devolve textos que dizem que nada foi feito. Todo pedido grava `simulado` e `provedor`, e a tela mostra isso em cada pedido e em cada resultado.
+O MANAGER recebe o pedido, monta o plano, espera a aprovação e cria as tarefas dentro da solicitação. Isso é real, gravado e testado.
+
+**Nenhuma IA está ligada.** Hoje o plano sai de regras fixas (`servidor/ia/regras.ts`), que reconhecem palavras e não entendem a frase. A ligação com um modelo está pronta e desligada (`servidor/ia/anthropic.ts`): foi testada com respostas inventadas, nunca com uma chamada de verdade.
 
 ## Caminho de um pedido
 
 ```
-recebido ─► entende ─► plano ─► executando ─► revisando ─► entregue
-     ▲         │                 │   ▲  ▲          │
-     └ resposta┘ pergunta        │   │  └ corrige ─┘ (uma vez)
-                                 ▼   │
-                         aprovação (o seu sim)
+recebido ─► entende ─► plano ─► distribuindo ─► distribuido ─► executando ─► revisando ─► entregue
+     ▲         │        │  ▲       (tarefas criadas)   │ só se você pedir
+     └ resposta┘ pergunta  └ editar, ou pedir outro
    pausado: um teto acabou   falha: um passo não deu certo   cancelado: você parou
 ```
 
-- O plano tem até 12 passos, com dependências. São recusados agente desconhecido, dependência que não existe e ciclo.
+- Nada é criado antes da aprovação. Ela vale para a versão do plano que está na tela: se ele mudou em outro aparelho, é recusada.
+- Cada tarefa tem um número fixo, que vem do plano. Aprovar duas vezes, em duas telas ou depois de uma queda cria só o que falta, sem mexer no que você já mudou.
+- Uma solicitação antiga também pode ganhar plano. Cada solicitação tem um só, e o MANAGER recebe a lista do que já foi criado nela.
+- "Simular a execução" percorre os passos sem fazer nada, e não muda as tarefas.
+- O plano tem até 12 passos, com dependências. A mesma conferência vale para o plano da IA, o das regras e a sua edição: são recusados agente desconhecido, prioridade ou ação desconhecida, dependência que não existe e ciclo.
 - Até três passos independentes andam juntos.
 - Falha passageira ou resposta fora do formato tenta até três vezes. Depois disso, param só os passos que dependiam daquele. "Continuar" refaz só o que falhou.
 - Passo com ação externa espera uma pessoa. O sim libera só a preparação: nenhum código daqui publica, envia ou gasta.
@@ -26,9 +30,22 @@ recebido ─► entende ─► plano ─► executando ─► revisando ─► e
 
 Os dois agentes comerciais não mudaram. Num pedido, o passo deles só lê os números já registrados e aparece como "Dados do escritório, sem IA". Não pesquisa, não altera lead e não passa nome nem contato para os outros agentes.
 
-## Do plano para o escritório
+## O que cada etiqueta quer dizer
 
-"Criar tarefas a partir do plano" cria tarefas pendentes, uma vez só, para uma pessoa executar. O texto da simulação não vai junto, e os passos comerciais ficam de fora.
+| Etiqueta | Quando aparece |
+|---|---|
+| Planejamento gerado por IA / por regras fixas, sem IA | O plano existe, e nenhuma tarefa foi criada |
+| Tarefa criada | Está no escritório, pendente |
+| Tarefa em execução | Alguém começou a tarefa |
+| Execução simulada | O passo foi percorrido sem IA. Nada foi feito |
+| Execução real | Uma IA escreveu a entrega do passo |
+| Entrega concluída | A tarefa foi concluída com uma entrega registrada |
+
+A regra está em `estagioDo` (`src/dominio/pedidos.ts`).
+
+## Ferramentas reais
+
+`src/servicos/ferramentas.ts` define o encaixe para publicar, enviar ou gerar arquivos: agentes permitidos, aprovação obrigatória para ação externa e uma prova do que foi feito. A lista está vazia, e nenhum código a usa ainda.
 
 ## Memória
 
@@ -55,21 +72,25 @@ Arquivos novos, no mesmo Vercel Blob privado. Os três das bases atuais não mud
 | `memoria.json`, `arquivo-*.json` | Memória e biblioteca, até 2,5 MB por arquivo | 100 |
 | Bases atuais | Leads, tarefas, conversas | 1.000 para a pessoa, 1.400 com a rotina |
 
-Um pedido gasta de 6 a 12 gravações: cabem cerca de 30 por mês no plano gratuito.
+Um plano aprovado gasta 6 gravações: cabem cerca de 50 por mês no plano gratuito. Editar, refazer e simular gastam mais.
 
 ## Ligar uma IA real
 
-1. Escolher o provedor, criar a conta e a chave. É a única parte com custo.
-2. Instalar a biblioteca oficial e escrever uma função `Chamada` (`servidor/ia/modelo.ts`): recebe instrução, mensagem e formato; devolve texto e consumo. Limite por minuto e queda de rede viram `FalhaPassageira`.
-3. Em `servidor/ia/provedor.ts`, devolver `criarDeModelo('nome', custoMaximo, chamada)` para aquele provedor.
-4. Configurar na Vercel, só no servidor:
+É a única parte que pode ter custo. Nada no código precisa mudar. Na Vercel, só no servidor, e depois uma nova publicação:
 
 | Variável | Uso |
 |---|---|
-| `VYRA_IA_PROVEDOR` | Vazia é simulação. Um nome não instalado desliga o MANAGER, sem simular calado |
+| `VYRA_IA_PROVEDOR` | `anthropic` (direto) ou `vercel` (AI Gateway). Vazia: regras fixas |
+| `VYRA_IA_CHAVE` | A chave daquele provedor. Só este nome é lido: uma chave deixada no servidor para outra coisa nunca é usada |
+| `VYRA_IA_MODELO` | Opcional. O padrão é o modelo econômico |
+| `VYRA_IA_MODELO_AVANCADO` | Opcional. Só planeja pedidos que a IA marcar como complexos |
 | `VYRA_IA_TETO_PEDIDO`, `_DIA`, `_MES` | Dólares. Padrão: 0,50, 1 e 5 |
-| Chave e modelos do provedor | Lidas pela função do passo 2 |
 
-O maior custo possível de cada passo é reservado antes da chamada. Se não couber no teto, o pedido pausa sem gastar. Uma queda conta como gasto cheio.
+- Os preços ficam em `servidor/ia/anthropic.ts`. Modelo sem preço cadastrado não liga, porque sem preço não há controle de gasto.
+- Configuração incompleta desliga o MANAGER e mostra o motivo, em vez de voltar às regras calado.
+- O maior custo possível é reservado antes de cada chamada. Se não couber no teto, o pedido pausa sem gastar. Chamada sem resposta a tempo conta pelo máximo.
+- Limite por minuto e queda são repetidos até três vezes. Chave recusada, falta de saldo, recusa do modelo e resposta cortada param na primeira.
+- O teto daqui é a segunda trava. A primeira é o limite mensal na conta do provedor.
+- Outro provedor: uma função `Chamada` (`servidor/ia/modelo.ts`) e uma entrada em `servidor/ia/provedor.ts`. O MANAGER não muda.
 
-Instruções, formatos, conferência das respostas, tentativas, tetos e tela já estão prontos e não mudam. A qualidade das respostas só pode ser avaliada com o modelo ligado.
+Com a IA ligada, "Pedir à IA que escreva as entregas" gera textos para revisão. Ela não publica, não envia e não cria arquivo. A qualidade dos planos só pode ser avaliada com o modelo ligado.

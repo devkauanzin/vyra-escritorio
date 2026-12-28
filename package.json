@@ -11,6 +11,7 @@
     "verificar": "node testes/navegador.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@vercel/blob": "^3.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

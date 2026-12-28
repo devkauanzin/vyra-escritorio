@@ -3,6 +3,7 @@ import { validar } from '../src/armazenamento/validar';
 import { VOCE } from '../src/dominio/acesso';
 import { ehComercial, type ComercialId } from '../src/dominio/comercial';
 import { ErroOperacao } from '../src/dominio/regras';
+import { FalhaDefinitiva } from '../src/servicos/ia';
 import { rodarAgente, type Pesquisador } from '../src/servicos/rotina-diaria';
 import type { Escolha } from './ia/provedor';
 import { Manager, type Tetos } from './manager';
@@ -11,7 +12,7 @@ import { APAGA, MuitasTentativas, PorteiroReal, type Sessao } from './porteiro';
 import { indicadores, nomeComercial } from '../src/dominio/comercial';
 import { situacaoReal } from '../src/dominio/rotina';
 import type { Resultado as Entrega } from '../src/dominio/pedidos';
-import { CofreServidor, lerPedidos, LimiteDoMes, type Deposito } from './cofre';
+import { CofreServidor, lerPedidos, LIMITE, LimiteDoMes, type Deposito } from './cofre';
 import { mesmaOrigem, portador } from './sessao';
 
 export interface Ambiente { segredoDoRelogio?: string; /** O relógio da Vercel só funciona na versão publicada. */ producao?: boolean; deposito: Deposito | null; /** Chave do link pessoal. Sem ela, nada abre. */ chave?: string; ia: Escolha; tetos: Tetos; pausa?: number; pesquisador: Pesquisador; agora?: () => number }
@@ -42,7 +43,9 @@ export function criarApi(a: Ambiente) {
     const o = await cofre(id).ler(), i = indicadores(o.leads, id), e = o.execucoes.filter((y) => y.agente === id).sort((x, y) => y.inicio - x.inicio)[0];
     return { titulo: `Prospecção de ${nomeComercial(id)}`, conteudo: `Leads registrados: ${i.leads}\nQualificados: ${i.qualificados}\nAbordagens enviadas por você: ${i.enviadas}\nRespostas: ${i.respostas}\nOportunidades abertas: ${i.abertas}\nÚltima pesquisa: ${e ? `${e.dia}, ${{ rodando: 'em andamento', concluida: 'concluída', falha: 'falhou', interrompida: 'interrompida' }[situacaoReal(e, agora())]}` : 'nenhuma'}`, fontes: [], arquivos: [] };
   }
-  const manager = () => { if (!a.ia.cerebro) throw new ErroOperacao(a.ia.erro); return new Manager({ deposito: a.deposito!, cerebro: a.ia.cerebro, tetos: a.tetos, agora, pausa: a.pausa, projeto, consultar, memoria: () => memoria().itens(), propor: async (l, p) => { await memoria().propor(l, p, p.projeto ? (await projeto(p.projeto))?.nome : ''); } }); };
+  const manager = () => { if (!a.ia.cerebro) throw new ErroOperacao(a.ia.erro); return new Manager({ deposito: a.deposito!, cerebro: a.ia.cerebro, tetos: a.tetos, agora, pausa: a.pausa, projeto, consultar, tarefas: async () => (await cofre().ler()).tarefas,
+    distribuir: async (d) => { const r = await cofre().executar({ tipo: 'distribuirPlano', ...d }, { tipo: 'agente', id: 'manager' }, LIMITE.pessoa).catch((e) => { throw e instanceof LimiteDoMes ? new FalhaDefinitiva(e.message) : e; }); if (!r.ok) throw new FalhaDefinitiva(r.erro); return r.id; },
+    memoria: () => memoria().itens(), propor: async (l, p) => { await memoria().propor(l, p, p.projeto ? (await projeto(p.projeto))?.nome : ''); } }); };
   /** Manda uma linha a cada avanço. Se a tela fechar, a execução segue até o fim do tempo desta chamada, e o resto continua na próxima. */
   function acompanhar(id: unknown) {
     const e = new TextEncoder(); let aberta = true;
@@ -73,6 +76,7 @@ export function criarApi(a: Ambiente) {
       switch (x.acao) {
         case 'listar': return responde({ configurada: true, simulado: a.ia.cerebro!.simulado, provedor: a.ia.cerebro!.id, tetos: a.tetos, ...(await m.listar(x.mes)) }, 200, {}, r);
         case 'criar': return um(m.criar(x)); case 'ver': return um(m.ver(x.pedido)); case 'responder': return um(m.responder(x.pedido, x.texto)); case 'autorizar': return um(m.autorizar(x.pedido, x.passo, x.sim));
+        case 'editar': return um(m.editar(x.pedido, x.versao, x.passos)); case 'replanejar': return um(m.replanejar(x.pedido, x.versao, x.texto)); case 'aprovar': return um(m.aprovar(x.pedido, x.versao)); case 'iniciar': return um(m.iniciar(x.pedido));
         case 'retomar': return um(m.retomar(x.pedido)); case 'corrigir': return um(m.corrigir(x.pedido, x.passo, x.texto)); case 'cancelar': return um(m.cancelar(x.pedido)); case 'executar': return acompanhar(x.pedido);
       }
       throw new ErroOperacao('Pedido inválido.');

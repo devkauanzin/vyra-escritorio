@@ -13,10 +13,13 @@ import { encerrada, PRIORIDADES, PROXIMOS, STATUS_TAREFA, type Prioridade, type 
 export interface Operacao { versao: 2; leads: Lead[]; mensagens: Mensagem[]; entregas: EntregaMissao[]; consolidacoes: Consolidacao[]; execucoes: Execucao[]; tarefas: Tarefa[]; projetos: Projeto[]; aprovacoes: Aprovacao[]; registros: Registro[]; agentes: Record<AgenteId, SituacaoAgente> }
 
 export interface DadosTarefa { titulo: string; descricao: string; agente: AgenteId | null; projeto: string | null; prioridade: Prioridade }
+/** Uma tarefa de um plano aprovado. O id vem do plano, para a criação poder ser repetida sem duplicar. */
+export type ItemDoPlano = Omit<DadosTarefa, 'projeto'> & { id: string; acao: AcaoSensivel | null; depende: string[] };
 export interface DadosProjeto { nome: string; cliente: string; descricao: string; briefing: string; status: StatusProjeto; equipe: AgenteId[] }
 export type Comando =
   | ComandoComercial
   | ({ tipo: 'criarTarefa'; acao: AcaoSensivel | null; origem?: string | null } & DadosTarefa)
+  | { tipo: 'distribuirPlano'; pedido: string; /** Solicitação que recebe as tarefas. Se não existir, é criada com este id. */ solicitacao: string; titulo: string; descricao: string; projeto: string | null; itens: ItemDoPlano[] }
   | ({ tipo: 'editarTarefa'; tarefa: string } & DadosTarefa)
   | { tipo: 'moverTarefa'; tarefa: string; para: StatusTarefa; motivo?: string }
   | { tipo: 'registrarEntrega'; tarefa: string; titulo: string; conteudo: string }
@@ -66,13 +69,26 @@ export function aplicar(o: Operacao, c: Comando, ator: Ator, x: Contexto): { ope
     return { nome: curto(d.nome, 'Nome do projeto'), cliente: curto(d.cliente, 'Cliente'), descricao: longo(d.descricao, 'Descrição'), briefing: longo(d.briefing, 'Briefing'), status: d.status, equipe: [...new Set(d.equipe)] };
   };
 
+  const nasce = (id: string, d: DadosTarefa, acao: AcaoSensivel | null, resto: Partial<Tarefa>) => {
+    exige(acao === null || ehAcao(acao), 'Ação desconhecida.');
+    const t: Tarefa = { id, ...dadosTarefa(d), acao, origem: null, status: acao ? 'aprovacao' : 'pendente', entregas: [], criadaEm: x.agora, mudouEm: x.agora, ...resto };
+    n.tarefas = [t, ...n.tarefas]; registra('tarefa.criada', `Tarefa criada: ${t.titulo}${t.agente ? `, para ${agente(t.agente).nome}` : ''}`, refs(t)); if (t.acao) pedirDaTarefa(t); return t;
+  };
+
   switch (c.tipo) {
     case 'criarTarefa': {
-      exige(c.acao === null || ehAcao(c.acao), 'Ação desconhecida.'); if (c.origem) acharTarefa(c.origem);
-      const t: Tarefa = { id: x.novoId(), ...dadosTarefa(c), acao: c.acao, origem: c.origem ?? null, status: c.acao ? 'aprovacao' : 'pendente', entregas: [], criadaEm: x.agora, mudouEm: x.agora };
-      n.tarefas = [t, ...n.tarefas]; registra('tarefa.criada', `Tarefa criada: ${t.titulo}${t.agente ? `, para ${agente(t.agente).nome}` : ''}`, refs(t));
-      if (t.acao) pedirDaTarefa(t);
-      return { operacao: n, id: t.id };
+      if (c.origem) acharTarefa(c.origem);
+      return { id: nasce(x.novoId(), c, c.acao, { origem: c.origem ?? null }).id, operacao: n };
+    }
+    /** Cria de uma vez tudo o que ainda falta do plano. O que já existe fica como está, mesmo que uma pessoa tenha mudado. */
+    case 'distribuirPlano': {
+      const tem = (id: string) => n.tarefas.find((y) => y.id === id), mae = tem(c.solicitacao) ?? nasce(c.solicitacao, { titulo: c.titulo, descricao: c.descricao, agente: 'manager', projeto: c.projeto, prioridade: 'media' }, null, { pedido: c.pedido });
+      exige(mae.agente === 'manager', 'As tarefas de um plano só entram numa solicitação ao MANAGER.'); exige(!mae.pedido || mae.pedido === c.pedido, 'Esta solicitação já tem as tarefas de outro plano.');
+      const faltam = c.itens.filter((y) => !tem(y.id)); if (!faltam.length) return { operacao: mae.pedido === c.pedido && n.tarefas === o.tarefas ? o : n, id: mae.id };
+      exige(!encerrada(mae), 'A solicitação foi encerrada. Reabra-a antes de criar as tarefas.'); if (!mae.pedido) poeTarefa({ ...mae, pedido: c.pedido });
+      // de trás para a frente: a lista mostra as mais novas primeiro, e o plano aparece na ordem
+      for (const y of faltam.toReversed()) nasce(y.id, { titulo: y.titulo, descricao: y.descricao, agente: y.agente, prioridade: y.prioridade, projeto: c.projeto }, y.acao, { origem: mae.id, pedido: c.pedido, depende: y.depende });
+      registra('plano.aprovado', `Plano aprovado por você: ${faltam.length} ${faltam.length === 1 ? 'tarefa criada' : 'tarefas criadas'} em ${mae.titulo}`, refs(mae)); return { operacao: n, id: mae.id };
     }
     case 'editarTarefa': {
       const t = acharTarefa(c.tarefa); exige(!encerrada(t), 'Reabra a tarefa antes de editar.'); const d = dadosTarefa(c), y: Tarefa = { ...t, ...d };

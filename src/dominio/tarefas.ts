@@ -10,7 +10,7 @@ export interface Tarefa {
   /** Ação externa ou irreversível que esta tarefa executa. Exige aprovação humana. */
   acao: AcaoSensivel | null;
   /** Solicitação de onde esta tarefa saiu. */
-  origem: string | null; entregas: Entrega[]; criadaEm: number; mudouEm: number;
+  origem: string | null; /** Plano do MANAGER que criou ou dividiu esta tarefa. */ pedido?: string; /** Tarefas que precisam terminar antes. */ depende?: string[]; entregas: Entrega[]; criadaEm: number; mudouEm: number;
 }
 
 export const STATUS_TAREFA: Record<StatusTarefa, string> = { pendente: 'Pendente', andamento: 'Em andamento', aprovacao: 'Aguarda aprovação', concluida: 'Concluída', erro: 'Com erro', cancelada: 'Cancelada' };
@@ -22,5 +22,7 @@ export const PROXIMOS: Record<StatusTarefa, StatusTarefa[]> = {
   pendente: ['andamento', 'cancelada'], andamento: ['concluida', 'pendente', 'erro', 'cancelada'], aprovacao: ['cancelada'],
   erro: ['pendente', 'cancelada'], concluida: ['pendente'], cancelada: ['pendente'],
 };
+/** O que ainda falta terminar antes desta tarefa. Uma dependência cancelada não segura ninguém. */
+export const esperaPor = (t: Tarefa, todas: Tarefa[]) => (t.depende ?? []).flatMap((d) => todas.filter((x) => x.id === d && !encerrada(x)));
 export const encerrada = (t: Tarefa) => t.status === 'concluida' || t.status === 'cancelada';
 export const porPrioridade = (a: Tarefa, b: Tarefa) => ORDEM.indexOf(a.prioridade) - ORDEM.indexOf(b.prioridade) || b.criadaEm - a.criadaEm;

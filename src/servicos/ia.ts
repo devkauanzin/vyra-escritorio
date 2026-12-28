@@ -32,7 +32,8 @@ export type Conexoes = ReadonlyMap<AgenteId, ProvedorIA>;
 export const CONEXOES: Conexoes = new Map();
 
 /** O que o MANAGER e os agentes recebem na execução pelo servidor. */
-export interface ContextoIA { pedido: string; respostas: string[]; cliente: string; projeto: { nome: string; descricao: string; briefing: string } | null; entendimento: Entendimento | null; memoria: { titulo: string; conteudo: string; camada: string }[] }
+export interface ContextoIA { pedido: string; respostas: string[]; cliente: string; projeto: { nome: string; descricao: string; briefing: string } | null; entendimento: Entendimento | null; memoria: { titulo: string; conteudo: string; camada: string }[];
+  /** Tarefas que já existem na solicitação. O plano não deve repetir. */ jaCriadas: { titulo: string; agente: AgenteId | null }[] }
 export interface RetornoIA { valor: unknown; consumo: Consumo }
 /**
  * Contrato da IA do MANAGER. O orquestrador só conhece isto: trocar de provedor não muda o fluxo.
@@ -41,6 +42,7 @@ export interface RetornoIA { valor: unknown; consumo: Consumo }
 export interface Cerebro {
   id: string; /** Verdadeiro quando não existe modelo de IA por trás. */ simulado: boolean;
   /** Maior custo possível de uma chamada, em dólares. É reservado antes de chamar. */ custoMaximo: number;
+  /** O mesmo, para planejar, quando um modelo mais caro cuida dos planos complexos. */ custoPlano?: number;
   entender(c: ContextoIA, s: AbortSignal): Promise<RetornoIA>;
   planejar(c: ContextoIA, equipe: Agente[], s: AbortSignal): Promise<RetornoIA>;
   trabalhar(c: ContextoIA, a: Agente, passo: Passo, anteriores: Passo[], s: AbortSignal): Promise<RetornoIA>;
@@ -48,4 +50,6 @@ export interface Cerebro {
   juntar(c: ContextoIA, passos: Passo[], s: AbortSignal): Promise<RetornoIA>;
 }
 /** Falha que pode passar sozinha: rede, limite por minuto, provedor ocupado. */
-export class FalhaPassageira extends Error {}
+export class FalhaPassageira extends Error { constructor(m: string, /** O que já foi cobrado, mesmo sem resposta útil. */ public consumo?: Consumo) { super(m); } }
+/** Falha que não adianta repetir: chave recusada, sem saldo, pedido negado pelo modelo. A mensagem é escrita para a pessoa. */
+export class FalhaDefinitiva extends Error { constructor(m: string, public consumo?: Consumo) { super(m); } }
