@@ -5,7 +5,7 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright'); cons
 const partes = process.argv[3] ? [process.argv[3]] : ['geral', 'comercial', 'servidor', 'central']; const NUVEM = process.env.URL_NUVEM ?? 'http://localhost:4174/';
 const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] }); const so = process.argv[2];
 // nitidez reduzida: o 3D sem placa de vídeo é lento, e o layout não muda
-const casos = { iphone: { ...devices['iPhone 14'], deviceScaleFactor: 1 }, ipad: { ...devices['iPad Pro 11'], deviceScaleFactor: 0.5 }, computador: { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 0.5 }, ultrawide: { viewport: { width: 2560, height: 1080 }, deviceScaleFactor: 0.5 } };
+const casos = { iphone: { ...devices['iPhone 14'], deviceScaleFactor: 1 }, ipad: { ...devices['iPad Pro 11'], deviceScaleFactor: 0.5 }, computador: { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 0.5 }, ultrawide: { viewport: { width: 2560, height: 1080 }, deviceScaleFactor: 0.2 } };
 
 async function roda(nome, opcoes, parte) {
   const c = await b.newContext({ deviceScaleFactor: 1, ...opcoes, locale: 'pt-BR' }), p = await c.newPage(), erros = []; p.on('pageerror', (e) => erros.push(e.message)); p.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
